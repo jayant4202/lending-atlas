@@ -13,7 +13,6 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 5 | L | Voice input depends on the browser's speech recognition (not in Firefox; Chrome sends audio to Google) | No mic button in Firefox | Stated in How to use and PRIVACY |
 | 6 | S3 | No `package-lock.json` in the first release (prepared on a machine without npm) | CI uses `npm install`, so dependency versions can drift within ranges | Commit the lockfile from the first CI run's `package-lock` artifact or a local `npm install` (v1.0.1) |
 | 7 | L | The KB is a point-in-time snapshot (verified 2026-12-15) | New RBI directions aren't reflected until added | Monthly review in OPERATIONS; stale warnings after 120 days |
-| 8 | L | `wrangler.jsonc` has a placeholder D1 `database_id` | First deploy fails until the owner creates the database | SETUP.md → Deploy |
 
 ## Resolved during v1.0.0 development
 
@@ -27,5 +26,9 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | Sources tab counted restricted chunks and flagged in-force documents | Counting before the role filter | Public-only counts; status shown only when superseded |
 
 ## Incidents
+
+| Date | What happened | Cause | Fix | Prevention |
+|---|---|---|---|---|
+| 2026-12-15 | First Workers Builds deploy failed at `wrangler d1 migrations apply` (`code: 7404`, database not found). Nothing went live; no data affected | `wrangler.jsonc` still had the placeholder `database_id` (open issue 8) | Set `database_id` to the production database `lending-atlas` (`b44c6f15-…`), which already existed and was empty | Go-live steps in OPERATIONS.md list the database id before the first push; issue 8 closed |
 
 None (not yet deployed).

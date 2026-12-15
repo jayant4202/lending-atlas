@@ -22,4 +22,7 @@ First release.
 - **Quality gates:** golden-set eval on every build (fails below 90% pass, below 100% faithfulness or on any leak), 61 unit/integration/service tests, 88 end-to-end tests across 5 browser profiles with axe, Lighthouse budgets, secret scan, dependency audit, Semgrep.
 - **Docs:** architecture, setup, operations, observability, rollback, testing, issues, roadmap, data dictionary, decisions, knowledge-base governance and verification, plus PM and engineering sections.
 
+### Fixed
+- First deploy failed because `wrangler.jsonc` had a placeholder D1 `database_id`; it now names the production database (ISSUES.md → Incidents).
+
 [1.0.0]: https://github.com/jayant4202/lending-atlas/releases/tag/v1.0.0

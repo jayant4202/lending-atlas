@@ -31,7 +31,7 @@
 ### One-time setup
 
 1. **Hook:** `git config core.hooksPath .githooks`, and install `node` and `gitleaks` (Homebrew).
-2. **D1:** `npx wrangler d1 create lending-atlas`, then paste the `database_id` into `wrangler.jsonc`.
+2. **D1:** done. Production database `lending-atlas` (`b44c6f15-b6a3-4bac-9c5c-2c2b512d634d`) is set in `wrangler.jsonc`. To recreate it: `npx wrangler d1 create lending-atlas`, then replace the id. A placeholder id makes the deploy fail with `code: 7404` (ISSUES.md → Incidents).
 3. **Secrets:** `VISITOR_HASH_KEY` (required) and `PII_KEYRING` (recommended); commands in [SETUP.md → Secrets](SETUP.md#secrets).
 4. **Workers Builds** (Cloudflare → Workers & Pages → lending-atlas → Settings → Build → Connect): repository `jayant4202/lending-atlas`, production branch `lending-atlas-main`, build command `npm run build`, deploy command `npm run deploy:ci`, non-production deploy command `npx wrangler versions upload`, root `/`. If migrations fail with an authentication error, add **Account · D1 · Edit** to the build token.
 5. **Custom domain:** declared in `wrangler.jsonc`; confirm it under Settings → Domains & Routes after the first deploy.

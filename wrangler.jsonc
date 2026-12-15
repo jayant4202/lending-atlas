@@ -20,9 +20,9 @@
     "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true },
     "traces": { "enabled": true, "head_sampling_rate": 1, "persist": true }
   },
-  // Create once with `npx wrangler d1 create lending-atlas` and paste the id here (docs/SETUP.md step 2).
+  // Production database (created 2026-12-15). The id is not a secret. To recreate: `npx wrangler d1 create lending-atlas` (docs/SETUP.md step 2).
   "d1_databases": [
-    { "binding": "DB", "database_name": "lending-atlas", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "lending-atlas", "database_id": "b44c6f15-b6a3-4bac-9c5c-2c2b512d634d", "migrations_dir": "migrations" }
   ],
   // Daily retention purge.
   "triggers": { "crons": ["23 3 * * *"] },
