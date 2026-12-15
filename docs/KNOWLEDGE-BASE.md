@@ -1,0 +1,77 @@
+# Knowledge base
+
+The knowledge base (KB) is a folder of Markdown files under `kb/`, compiled at build time into a search index. It is the only thing Lending Atlas answers from. Governance and curation policy for product owners: [product/KB-GOVERNANCE.md](product/KB-GOVERNANCE.md). What has been verified: [VERIFICATION.md](VERIFICATION.md).
+
+## Contents (v1.0.0, KB version `f38f940995e5`)
+
+22 documents in 114 chunks: 11 RBI directions and circulars (sourced), 5 RBI overviews (uncertain), 5 infrastructure explainers and playbooks (uncertain), and 1 restricted fictional SOP to demonstrate access control. Full list: [SOURCES.md](../SOURCES.md) or the app's Sources tab.
+
+Coverage by the original brief:
+
+| Area | Covered by |
+|---|---|
+| Digital lending, LSPs, DLG, KFS, cooling-off | `rbi-digital-lending-2025`, `rbi-kfs-2024` |
+| IRAC, prudential norms, NPA, SMA, provisioning | `rbi-irac-commercial-banks-2025`, `rbi-consolidation-2025` |
+| Credit and debit cards | `rbi-cards-commercial-banks-2025` |
+| Prepaid cards (PPI) | `rbi-ppi-2021` |
+| Forex cards | `rbi-forex-card-lrs` |
+| Credit line on UPI | `rbi-credit-line-upi-2023` |
+| Gold loans | `rbi-gold-silver-collateral-2025` |
+| Personal, home and mortgage loans, overdraft | `playbook-credit-products`, `rbi-floating-rate-emi-reset-2023`, `rbi-penal-charges-2023`, IRAC |
+| Co-lending | `rbi-co-lending-2025` |
+| Payments: aggregators, authentication, failed transactions, refunds, reversals, duplicates | `rbi-payment-aggregators-2025`, `rbi-authentication-2025`, `rbi-failed-transactions-tat-2019`, `infra-payments-refunds-reversals` |
+| LOS, LMS, ledger and GL | `infra-los-lms-ledger` |
+| Fraud and risk monitoring, BRE and underwriting | `infra-fraud-risk-monitoring` |
+| TSP/PSP integrations, SDKs, security layers | `infra-integrations-sdk-security` |
+| Grievance redress | `rbi-integrated-ombudsman-2021` |
+
+Not covered yet (the assistant says so): advisories and FAQs beyond these documents, KYC Master Direction, NBFC scale-based regulation, BBPS, card tokenisation, recovery-agent rules, and housing-finance specific directions. See [ROADMAP.md](ROADMAP.md).
+
+## Document format
+
+```markdown
+---
+id: rbi-example-2025            # unique, kebab-case; used in citations
+title: Full official title
+short: Short title for chips
+issuer: Reserve Bank of India
+doc_type: master-direction       # master-direction | circular | overview | scheme | explainer | playbook | internal-sop
+ref: RBI/2025-26/NN; DOR.…       # official reference numbers
+issued: 2025-05-08
+updated: 2025-09-29              # optional "updated as on"
+status: in-force                 # in-force | superseded | draft
+url: https://www.rbi.org.in/…    # rbi.org.in hosts only (validated); editorial docs link to the repo
+products: [personal-loan]        # from kb/ontology.json
+topics: [cooling-off, kfs]
+applies_to: [commercial-banks, nbfc]
+access: public                   # public | internal (role-gated)
+owner: kb-curation
+region: IN
+evidence: sourced                # sourced | uncertain (document ceiling)
+last_verified: 2026-12-15
+---
+
+## Section heading
+> evidence: sourced · para 9, para 10
+One self-contained statement per line, each answerable on its own.
+```
+
+Rules the build enforces: required fields, allowed values, allowed source hosts, unique ids, a reference on every `sourced` section, section evidence not above document evidence, and a stale warning after `KB_STALE_DAYS`.
+
+## Chunking
+
+Chunks never cross a section heading. A section is split into chunks of at most `KB_MAX_LINES_PER_CHUNK` (8) statement lines, each carrying the document title, section title and evidence line as context. Each statement line stays verbatim, because the extractive maker quotes lines and the checker verifies them by exact match.
+
+## Index
+
+For each chunk: BM25 term postings (with title and section boosts), a hashed character n-gram vector (FNV-1a, 1024 dimensions), metadata (document, section, paragraph references, products, topics, access, evidence, dates). `kb/ontology.json` adds acronym and synonym expansion (for example *LTV ↔ loan-to-value*, *DLG ↔ default loss guarantee*, *NPA ↔ non-performing asset*) and maps terms to products and topics.
+
+## Adding or updating a document
+
+1. Write or edit the file in `kb/docs/` (or `kb/restricted/` for internal documents).
+2. Check every `sourced` statement against the primary source, add paragraph references, and set `last_verified`.
+3. Add golden-set cases to `eval/golden.json`, at least one answerable and, where useful, one that must be refused.
+4. Run `npm run build` and `npm test`. The build fails on invalid metadata or a quality drop.
+5. Record what was verified in [VERIFICATION.md](VERIFICATION.md), and release.
+
+The KB version (a hash of all sources) changes with any edit. It is shown in Status and the footer, logged with each question, and part of the answer-cache key, so stale cached answers are never served.

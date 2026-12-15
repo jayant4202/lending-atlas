@@ -1,0 +1,70 @@
+# Post-deploy regression (CLAUDE.md working rules 2 and 10). After every push to the default branch
+# it waits until production reports the pushed commit at /api/health, then runs scripts/smoke.sh and
+# the live browser suite. Also runs daily, so a silent regression is caught within a day.
+#
+# HTTP checks target the workers.dev address (the same deployed Worker, outside the
+# jayantgoswami.com zone, whose bot protection challenges GitHub runners). TLS checks target the
+# custom domain. Set repository variables SMOKE_BASE_URL / SITE_HOST to override.
+name: Production smoke test
+
+on:
+  push:
+    branches: [lending-atlas-main]
+  schedule:
+    - cron: "41 3 * * *" # daily, 09:11 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+env:
+  SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL || 'https://lending-atlas.jayantg341.workers.dev' }}
+  SITE_HOST: ${{ vars.SITE_HOST || 'lending-atlas.apps.jayantgoswami.com' }}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for Cloudflare to deploy this commit
+        if: github.event_name == 'push'
+        run: |
+          for i in $(seq 1 60); do
+            live=$(curl -sS --max-time 10 "$SMOKE_BASE_URL/api/health/live" | grep -oE '"commit":"[0-9a-f]+"' | cut -d'"' -f4 || true)
+            echo "attempt $i: production reports ${live:-nothing yet}"
+            [[ -n "$live" && "$GITHUB_SHA" == "$live"* ]] && exit 0
+            sleep 15
+          done
+          echo "::error title=Smoke test::Production didn't report ${GITHUB_SHA} within 15 minutes. Check Workers & Pages → lending-atlas → Deployments in Cloudflare."
+          exit 1
+      - name: Run the live checks
+        run: bash scripts/smoke.sh "$SMOKE_BASE_URL"
+
+  live-e2e:
+    name: Live browser suite (post-deploy)
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Run the live suite
+        env:
+          BASE_URL: ${{ env.SMOKE_BASE_URL }}
+          EXPECT_COMMIT: ${{ github.event_name == 'push' && github.sha || '' }}
+        run: npm run test:live
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-live
+          path: playwright-report-live
+          retention-days: 14

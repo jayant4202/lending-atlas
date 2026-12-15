@@ -1,0 +1,40 @@
+{
+  "name": "lending-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Grounded, cited answers on Indian lending and payments regulation and infrastructure, for PMs, engineers, analysts and operations teams.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "build": "node scripts/build-kb.mjs && node scripts/eval.mjs",
+    "build:kb": "node scripts/build-kb.mjs",
+    "eval": "node scripts/eval.mjs",
+    "test": "npm run test:unit",
+    "test:unit": "node scripts/build-kb.mjs && node --test --test-reporter=spec \"tests/unit/*.test.mjs\"",
+    "test:e2e": "playwright test",
+    "test:live": "playwright test -c playwright.live.config.js",
+    "test:all": "npm run test:unit && npm run test:e2e",
+    "dev": "wrangler dev",
+    "dev:e2e": "node scripts/reset-e2e.mjs && wrangler d1 migrations apply lending-atlas --local --persist-to .wrangler/e2e && wrangler dev --port 8798 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var QUESTIONS_PER_SESSION:1000 --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000",
+    "lighthouse": "lhci autorun",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "audit:all": "npm audit --audit-level=critical",
+    "smoke": "bash scripts/smoke.sh https://lending-atlas.apps.jayantgoswami.com",
+    "db:migrate:local": "wrangler d1 migrations apply lending-atlas --local",
+    "db:migrate:remote": "wrangler d1 migrations apply lending-atlas --remote",
+    "deploy": "wrangler d1 migrations apply lending-atlas --remote && wrangler deploy",
+    "deploy:ci": "wrangler d1 migrations apply lending-atlas --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.2",
+    "wrangler": "4.171.1"
+  }
+}

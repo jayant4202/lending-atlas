@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en-IN" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lending Atlas: cited answers on Indian lending and payments rules</title>
+<meta name="description" content="Ask about RBI lending, cards, payments and digital lending rules, and lending infrastructure. Every answer is cited to the knowledge base. If it isn't there, Lending Atlas says so.">
+<meta name="theme-color" content="#0d1017">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/styles.css">
+<script src="/theme.js"></script>
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="logo-bg"/><path d="M8 22V10h3v9.5h6V22zM18 22l4.5-12h3L30 22h-3.1l-.9-2.6h-4.2l-.9 2.6zm4.8-5h2.6l-1.3-3.9z" class="logo-fg" transform="translate(-3 0)"/></svg>
+    <div>
+      <span class="name" id="app-name">Lending Atlas</span>
+      <span class="tag" id="app-tagline">Cited answers on Indian lending and payments rules</span>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="true" data-tab="ask">Ask</button>
+    <button role="tab" id="tab-dashboard" aria-controls="panel-dashboard" aria-selected="false" tabindex="-1" data-tab="dashboard">Dashboard</button>
+    <button role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1" data-tab="sources">Sources</button>
+    <button role="tab" id="tab-status" aria-controls="panel-status" aria-selected="false" tabindex="-1" data-tab="status">Status</button>
+    <button role="tab" id="tab-guide" aria-controls="panel-guide" aria-selected="false" tabindex="-1" data-tab="guide">How to use</button>
+    <button role="tab" id="tab-about" aria-controls="panel-about" aria-selected="false" tabindex="-1" data-tab="about">About</button>
+  </nav>
+  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Colour theme: system">Theme</button>
+</header>
+
+<div class="banner" id="banner" role="status" hidden></div>
+
+<main id="main">
+  <!-- ASK -->
+  <section class="panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask">
+    <div class="ask-head">
+      <h1>Ask about lending, cards and payments rules</h1>
+      <p class="lede">Answers come only from a curated knowledge base of RBI directions and lending-infrastructure explainers. Each point is cited. If the answer isn't in the knowledge base, you'll be told so.</p>
+    </div>
+    <form class="ask" id="ask-form" autocomplete="off">
+      <label for="q" class="sr">Your question</label>
+      <textarea id="q" name="q" rows="2" maxlength="400" placeholder="For example: What is the maximum LTV for a gold loan?" required></textarea>
+      <div class="ask-actions">
+        <span class="counter" id="q-count" aria-live="polite">0 / 400</span>
+        <button type="button" class="icon-btn" id="mic" aria-pressed="false" aria-label="Ask by voice" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>
+        </button>
+        <button type="submit" class="primary" id="ask-btn">Ask</button>
+      </div>
+      <div id="turnstile" class="turnstile" hidden></div>
+    </form>
+    <div class="meta-row">
+      <div class="quota" id="quota" aria-live="polite"></div>
+      <div class="voice-status" id="voice-status" aria-live="polite"></div>
+    </div>
+    <div class="examples" id="examples" aria-label="Example questions"></div>
+    <div id="answer" class="answer-wrap" aria-live="polite"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard" hidden>
+    <div class="panel-head">
+      <div>
+        <h1>Dashboard</h1>
+        <p class="lede">Usage, answer quality and knowledge-base coverage. Retrieval quality (offline evaluation) is reported separately from live answer quality.</p>
+      </div>
+      <div class="toolbar">
+        <label for="range" class="sr">Date range</label>
+        <select id="range">
+          <option value="1">Last 24 hours</option>
+          <option value="7" selected>Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+        <button type="button" id="export-pdf">Export PDF</button>
+      </div>
+    </div>
+    <div class="print-only print-head" id="print-head"></div>
+    <div class="kpis" id="kpis"></div>
+    <h2 class="section-title">Charts</h2>
+    <div class="charts" id="charts"></div>
+    <details class="builder no-print" id="builder">
+      <summary>Build your own chart or KPI</summary>
+      <form id="chart-form" class="builder-form">
+        <fieldset>
+          <legend>New chart</legend>
+          <label>Data <select id="cb-dataset"></select></label>
+          <label>Chart type
+            <select id="cb-type">
+              <option value="bar">Bar (compare categories)</option>
+              <option value="line">Line (change over time)</option>
+              <option value="table">Table</option>
+            </select>
+          </label>
+          <label>Title <input id="cb-title" maxlength="80" placeholder="Optional"></label>
+          <button type="submit" class="primary">Add chart</button>
+        </fieldset>
+      </form>
+      <form id="kpi-form" class="builder-form">
+        <fieldset>
+          <legend>New KPI tile</legend>
+          <label>Metric <select id="kb-metric"></select></label>
+          <label>Label <input id="kb-label" maxlength="40" placeholder="Optional"></label>
+          <button type="submit" class="primary">Add KPI</button>
+        </fieldset>
+      </form>
+      <p class="hint">Your charts and KPIs are saved in this browser only. <button type="button" class="link" id="reset-custom">Remove my custom items</button></p>
+    </details>
+  </section>
+
+  <!-- SOURCES -->
+  <section class="panel" id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" hidden>
+    <div class="panel-head">
+      <div>
+        <h1>Knowledge base</h1>
+        <p class="lede" id="kb-summary">The documents answers can cite.</p>
+      </div>
+      <div class="toolbar">
+        <label for="kb-filter" class="sr">Filter sources</label>
+        <input id="kb-filter" type="search" placeholder="Filter by title, product or topic">
+      </div>
+    </div>
+    <div class="legend-evidence">
+      <span class="badge ev-sourced">sourced</span> checked against the regulator's text, with paragraph references.
+      <span class="badge ev-uncertain">uncertain</span> summaries, explainers or industry practice that weren't checked line by line.
+    </div>
+    <div id="kb-list" class="kb-list"></div>
+  </section>
+
+  <!-- STATUS -->
+  <section class="panel" id="panel-status" role="tabpanel" aria-labelledby="tab-status" hidden>
+    <div class="panel-head">
+      <div>
+        <h1>Service status</h1>
+        <p class="lede">Live checks of each service. The answer check asks a real canary question through the full maker–checker workflow.</p>
+      </div>
+      <div class="toolbar"><button type="button" id="status-refresh">Run checks again</button></div>
+    </div>
+    <div id="status-overall" class="status-overall" aria-live="polite"></div>
+    <ul id="status-list" class="status-list"></ul>
+    <div id="status-meta" class="status-meta"></div>
+  </section>
+
+  <!-- HOW TO USE -->
+  <section class="panel prose" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
+    <h1>How to use Lending Atlas</h1>
+    <ol class="steps">
+      <li><strong>Ask a question</strong> on the Ask tab. Type it, or press the microphone and speak (Chrome, Edge and Safari). Questions work best when they name the product or rule, for example “gold loan LTV” or “UPI failed transaction TAT”. You can ask two related things at once: “What is an SMA-2 account and when does it become an NPA?”</li>
+      <li><strong>Read the answer.</strong> Each point is taken from a source. The number after it, like <span class="cite-demo">1</span>, is a citation. Hover over it or tab to it to see the document, section, paragraph reference and when it was last verified. Click to open the source.</li>
+      <li><strong>Check the evidence label.</strong> <span class="badge ev-sourced">sourced</span> points were checked against the regulator's text. <span class="badge ev-uncertain">uncertain</span> points are summaries or industry practice. Verify those before relying on them.</li>
+      <li><strong>No answer means no guess.</strong> If the knowledge base doesn't cover your question, Lending Atlas says so and suggests the closest sources. It never makes up an answer.</li>
+      <li><strong>Rate the answer</strong> with 👍 or 👎. A 👎 with a reason goes into the failure log the knowledge base is improved from.</li>
+      <li><strong>Explore the Dashboard.</strong> See usage, answer outcomes, feedback and evaluation scores. Build your own chart or KPI tile from any dataset, and export the dashboard as a PDF.</li>
+      <li><strong>Check Status</strong> to see whether every service is healthy, and <strong>Sources</strong> to browse every document answers can cite.</li>
+    </ol>
+    <h2>Usage limits</h2>
+    <p id="guide-limits">To keep the demo available for everyone, each visitor gets one session per week, with a fixed number of questions in a time-boxed session. Browsing the dashboard, sources, status and this guide is always free.</p>
+    <h2>What it covers</h2>
+    <p>RBI rules on digital lending, key fact statements, penal charges, IRAC (asset classification and provisioning), gold loans, credit and debit cards, prepaid instruments, credit lines on UPI, co-lending, payment aggregators, authentication and failed-transaction turnaround times. It also covers lending and payments infrastructure: LOS, LMS, ledger and GL, refunds, reversals, duplicate payments, fraud and risk monitoring, BRE and underwriting, vendor integrations, SDKs and security layers, and launch playbooks for credit products.</p>
+    <h2>What it isn't</h2>
+    <p>It isn't legal, compliance or financial advice, and it isn't a substitute for the regulator's current text. The knowledge base is a point-in-time snapshot, so always confirm at the linked source.</p>
+    <h2>Keyboard</h2>
+    <p>Press <kbd>/</kbd> to focus the question box and <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to ask. Use the arrow keys to move between tabs.</p>
+  </section>
+
+  <!-- ABOUT / PRIVACY / LICENCE -->
+  <section class="panel prose" id="panel-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <h1>About, privacy and licence</h1>
+    <p>Lending Atlas is a prototype by <a href="https://jayantgoswami.com/" rel="noopener">Jayant Goswami</a>. It is a retrieval-augmented assistant with hybrid search (BM25 + vectors), reranking, a no-guess gate and a maker–checker answer workflow. <a id="repo-link" href="https://github.com/jayant4202/lending-atlas" rel="noopener">Source code and documentation on GitHub</a>.</p>
+    <h2>Privacy</h2>
+    <ul>
+      <li><strong>No accounts, no tracking cookies.</strong> One first-party, HttpOnly cookie (<code>la_vid</code>) holds a random id used only to enforce the weekly usage limit. It expires after the usage window.</li>
+      <li><strong>Pseudonymous limits.</strong> Your IP address is turned into a keyed hash (HMAC) for the usage limit. Raw IP addresses and cookie ids are never stored or logged.</li>
+      <li><strong>Questions are masked.</strong> Phone numbers, email addresses, PAN, Aadhaar, card, account and UPI ids are removed from questions before they are processed, logged or stored. The unmasked question is stored only encrypted (AES-256-GCM), for quality review.</li>
+      <li><strong>Retention.</strong> Request logs, questions and feedback are deleted automatically after 30 days.</li>
+      <li><strong>Voice.</strong> Voice input uses your browser's own speech recognition. Lending Atlas receives only the resulting text. Depending on your browser, the browser vendor may process the audio.</li>
+      <li><strong>Don't enter personal or customer data.</strong> Ask about rules and systems, not about real people or accounts.</li>
+    </ul>
+    <h2>Content and licence</h2>
+    <ul>
+      <li>The code is released under the MIT licence.</li>
+      <li>Regulatory content is summarised and quoted from public Reserve Bank of India publications for reference. The RBI's own website remains the authoritative source. Lending Atlas isn't affiliated with or endorsed by the RBI.</li>
+      <li>Explainers and playbooks are original editorial content, labelled <span class="badge ev-uncertain">uncertain</span>.</li>
+      <li>No third-party fonts, images or scripts are loaded. Icons are original.</li>
+    </ul>
+    <h2>Disclaimer</h2>
+    <p>Information only. It isn't legal, regulatory, compliance or financial advice, and it may be out of date. Verify everything at the cited source before acting on it.</p>
+    <p class="build" id="build-info"></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Information only, not advice. Verify at the cited source.</span>
+  <a href="#about" data-tab-link="about">Privacy and licence</a>
+  <a id="portfolio-link" href="https://jayantgoswami.com/" rel="noopener">jayantgoswami.com</a>
+</footer>
+
+<div id="popover" class="popover" role="tooltip" hidden></div>
+<noscript><p class="noscript">Lending Atlas needs JavaScript to ask questions. The guide and privacy notes are readable without it.</p></noscript>
+</body>
+</html>

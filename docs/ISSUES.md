@@ -1,0 +1,31 @@
+# Issues
+
+Known issues, limitations and incidents. Severity: **S1** (outage or wrong regulatory answer), **S2** (feature broken, workaround exists), **S3** (minor), **L** (known limitation by design).
+
+## Open
+
+| # | Severity | Issue | Impact | Workaround / plan |
+|---|---|---|---|---|
+| 1 | S3 | "What happens if I pay my EMI late?" is answered with low confidence from the credit-products playbook instead of the penal-charges circular | Visitor gets a weaker answer than the KB supports | Add "late payment", "EMI delay" synonyms to the ontology and a golden case (v1.1) |
+| 2 | L | Visitors sharing an IP (office, carrier NAT) share one weekly pass | A colleague may find the pass already used | Documented in DECISIONS D6; consider raising the IP subject's limit (v1.1) |
+| 3 | L | `/api/metrics` KB coverage counts include the restricted demo document (aggregate count only, no content) | Dashboard shows 22 documents while Sources lists 21 | Show public counts only (v1.1) |
+| 4 | L | Live generation has only been tested with a mocked model client | Launch risk if enabled without a live run | Run the enablement checklist in SETUP.md and record results in TESTING.md |
+| 5 | L | Voice input depends on the browser's speech recognition (not in Firefox; Chrome sends audio to Google) | No mic button in Firefox | Stated in How to use and PRIVACY |
+| 6 | S3 | No `package-lock.json` in the first release (prepared on a machine without npm) | CI uses `npm install`, so dependency versions can drift within ranges | Commit the lockfile from the first CI run's `package-lock` artifact or a local `npm install` (v1.0.1) |
+| 7 | L | The KB is a point-in-time snapshot (verified 2026-12-15) | New RBI directions aren't reflected until added | Monthly review in OPERATIONS; stale warnings after 120 days |
+| 8 | L | `wrangler.jsonc` has a placeholder D1 `database_id` | First deploy fails until the owner creates the database | SETUP.md → Deploy |
+
+## Resolved during v1.0.0 development
+
+| Issue | Cause | Fix |
+|---|---|---|
+| Local Worker hung under the e2e suite (every request > 20 s) | The build rewrote `src/generated/*` with fresh timestamps on every run, so `wrangler dev` saw a change, rebuilt, and looped | Generated files are written only when their content (ignoring timestamps and timings) changes; `build.watch_dir` limited to `kb`, `eval`, `scripts` |
+| Cached answers showed no workflow steps | Cache hits returned the stored answer without steps | A `cache.hit` step is added to cached answers |
+| Restricted demo document linked to the wrong path | URL derived from `kb/docs/` for all files | URL derived from the file's real path |
+| Three KB sections labelled `sourced` without a paragraph reference | No build check | The build now enforces references and evidence ceilings; sections fixed (VERIFICATION.md) |
+| Charts misaligned, fractional y-axis ticks | `<figure>` default margins; tick maths | CSS reset and integer ticks for counts |
+| Sources tab counted restricted chunks and flagged in-force documents | Counting before the role filter | Public-only counts; status shown only when superseded |
+
+## Incidents
+
+None (not yet deployed).

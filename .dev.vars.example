@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development (git-ignored). Never put production secrets here.
+# Generate local-only values with:  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+ENVIRONMENT=development
+VISITOR_HASH_KEY=replace-with-a-local-random-value
+# {"current":"k1","keys":{"k1":"<base64 of 32 random bytes>"}}
+PII_KEYRING=
+# Live generation stays off until the owner approves spend (docs/SETUP.md → Enabling live generation).
+GENERATION_ENABLED=false
+ANTHROPIC_API_KEY=

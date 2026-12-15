@@ -1,0 +1,308 @@
+{
+  "_comment": "Acronyms and synonyms used for query rewriting and expansion. Keys are lowercase; values are expansions added to the query (weighted lower than the user's own words). Edit freely: the build validates it.",
+  "acronyms": {
+    "npa": "non performing asset",
+    "sma": "special mention account",
+    "irac": "income recognition asset classification provisioning",
+    "dlg": "default loss guarantee",
+    "fldg": "default loss guarantee",
+    "lsp": "lending service provider",
+    "dla": "digital lending app",
+    "kfs": "key facts statement",
+    "apr": "annual percentage rate",
+    "ltv": "loan to value",
+    "ppi": "prepaid payment instrument",
+    "pa": "payment aggregator",
+    "pg": "payment gateway",
+    "psp": "payment service provider",
+    "tsp": "technology service provider",
+    "upi": "unified payments interface",
+    "imps": "immediate payment service",
+    "nach": "national automated clearing house mandate",
+    "aeps": "aadhaar enabled payment system",
+    "los": "loan origination system",
+    "lms": "loan management system",
+    "bre": "business rules engine",
+    "gl": "general ledger",
+    "tat": "turn around time",
+    "mad": "minimum amount due",
+    "mitc": "most important terms conditions",
+    "afa": "additional factor authentication",
+    "2fa": "two factor authentication",
+    "cnp": "card not present",
+    "lrs": "liberalised remittance scheme",
+    "fema": "foreign exchange management act",
+    "emi": "equated monthly instalment",
+    "dpd": "days past due",
+    "od": "overdraft",
+    "cc": "cash credit",
+    "cims": "centralised information management system",
+    "rbios": "integrated ombudsman scheme",
+    "rb-ios": "integrated ombudsman scheme",
+    "cla": "co lending arrangement",
+    "hfc": "housing finance company",
+    "nbfc": "non banking financial company",
+    "re": "regulated entity",
+    "aml": "anti money laundering",
+    "kyc": "know your customer",
+    "cre": "commercial real estate",
+    "lei": "legal entity identifier",
+    "tcs": "tax collected at source"
+  },
+  "synonyms": {
+    "fldg": [
+      "default loss guarantee"
+    ],
+    "bad loan": [
+      "non performing asset"
+    ],
+    "bad loans": [
+      "non performing asset"
+    ],
+    "default": [
+      "overdue",
+      "non performing asset"
+    ],
+    "provision": [
+      "provisioning"
+    ],
+    "refund": [
+      "reversal",
+      "failed transaction"
+    ],
+    "reversal": [
+      "failed transaction",
+      "refund"
+    ],
+    "chargeback": [
+      "dispute"
+    ],
+    "wallet": [
+      "prepaid payment instrument"
+    ],
+    "prepaid card": [
+      "prepaid payment instrument"
+    ],
+    "gift card": [
+      "gift ppi"
+    ],
+    "gold loan": [
+      "gold collateral"
+    ],
+    "jewellery": [
+      "ornaments"
+    ],
+    "jewelry": [
+      "ornaments"
+    ],
+    "loan to value": [
+      "ltv"
+    ],
+    "cooling off": [
+      "look up period",
+      "exit"
+    ],
+    "free look": [
+      "cooling off"
+    ],
+    "penalty": [
+      "penal charges",
+      "compensation"
+    ],
+    "late fee": [
+      "penal charges"
+    ],
+    "close card": [
+      "closure"
+    ],
+    "cancel card": [
+      "closure"
+    ],
+    "credit limit": [
+      "limit enhancement"
+    ],
+    "otp": [
+      "authentication factor"
+    ],
+    "two factor": [
+      "authentication"
+    ],
+    "mortgage": [
+      "home loan",
+      "housing loan"
+    ],
+    "home loan": [
+      "housing loan"
+    ],
+    "net worth": [
+      "networth"
+    ],
+    "escrow": [
+      "settlement"
+    ],
+    "credit line on upi": [
+      "pre sanctioned credit line upi"
+    ],
+    "credit on upi": [
+      "pre sanctioned credit line upi"
+    ],
+    "complaint": [
+      "grievance",
+      "ombudsman"
+    ],
+    "co-lending": [
+      "co lending"
+    ],
+    "colending": [
+      "co lending"
+    ],
+    "underwriting": [
+      "business rules engine",
+      "credit policy"
+    ],
+    "ledger": [
+      "general ledger",
+      "posting"
+    ],
+    "duplicate payment": [
+      "idempotency",
+      "duplicate"
+    ],
+    "forex card": [
+      "liberalised remittance scheme"
+    ],
+    "fraud": [
+      "risk monitoring"
+    ],
+    "sdk": [
+      "software development kit"
+    ],
+    "returned": [
+      "released"
+    ],
+    "return": [
+      "release"
+    ],
+    "give back": [
+      "release"
+    ],
+    "loan closure": [
+      "full repayment"
+    ],
+    "closed loan": [
+      "full repayment"
+    ],
+    "paid off": [
+      "full repayment"
+    ],
+    "foreclosure": [
+      "prepay"
+    ],
+    "prepayment": [
+      "prepay"
+    ],
+    "late payment": [
+      "overdue",
+      "penal charges"
+    ],
+    "missed emi": [
+      "overdue",
+      "days past due"
+    ],
+    "bnpl": [
+      "digital lending"
+    ],
+    "pay later": [
+      "digital lending"
+    ],
+    "fintech partner": [
+      "lending service provider"
+    ],
+    "loan app": [
+      "digital lending app"
+    ],
+    "pay late": [
+      "overdue",
+      "penal charges"
+    ],
+    "paid late": [
+      "overdue",
+      "penal charges"
+    ],
+    "late": [
+      "overdue",
+      "penal charges"
+    ]
+  },
+  "domain_terms": [
+    "loan",
+    "credit",
+    "card",
+    "payment",
+    "lending",
+    "bank",
+    "nbfc",
+    "rbi",
+    "upi",
+    "kyc",
+    "interest",
+    "emi",
+    "borrower",
+    "lender",
+    "npa",
+    "provision",
+    "wallet",
+    "ppi",
+    "gold",
+    "mortgage",
+    "overdraft",
+    "refund",
+    "reversal",
+    "ledger",
+    "ombudsman",
+    "fintech",
+    "regulation",
+    "direction",
+    "circular",
+    "compliance",
+    "collateral",
+    "settlement",
+    "merchant",
+    "aggregator",
+    "authentication",
+    "fraud",
+    "underwriting",
+    "disbursal",
+    "repayment",
+    "forex",
+    "remittance",
+    "sdk",
+    "integration",
+    "transaction",
+    "default",
+    "guarantee",
+    "kfs",
+    "apr",
+    "ltv",
+    "dlg",
+    "lsp",
+    "los",
+    "lms",
+    "bre",
+    "tat",
+    "nach",
+    "imps",
+    "aeps",
+    "prepaid",
+    "debit",
+    "billing",
+    "limit",
+    "classification",
+    "asset",
+    "escrow",
+    "lei",
+    "penal",
+    "charges",
+    "cooling"
+  ]
+}
