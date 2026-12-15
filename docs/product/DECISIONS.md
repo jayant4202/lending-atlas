@@ -30,7 +30,7 @@ Architecture decision records, short form. Each says what was decided, why, what
 **Cost.** One deploy unit. A bad service release redeploys everything (mitigated by rollback in seconds).
 
 ## D6. Weekly pass on two pseudonyms, failing closed
-**Decision.** One 30-minute, 10-question session per visitor per 7 days, enforced on an HMAC cookie *and* an HMAC IP pseudonym. If D1 is down or `VISITOR_HASH_KEY` is missing in production, questions pause.
+**Decision.** One 30-minute session per visitor per 7 days (one question since 1.1.0, 10 before; `QUESTIONS_PER_SESSION`), enforced on an HMAC cookie *and* an HMAC IP pseudonym. If D1 is down or `VISITOR_HASH_KEY` is missing in production, questions pause.
 **Why.** The brief: "not more than once in a week". Two subjects stop the cookie-clearing bypass. Failing closed protects cost once generation is on.
 **Cost.** Visitors behind a shared IP (offices, carrier NAT) share a pass. Documented in ISSUES; a later release could relax the IP subject to a higher limit.
 
@@ -51,3 +51,10 @@ Architecture decision records, short form. Each says what was decided, why, what
 **Decision.** Custom charts and KPIs live in `localStorage`; datasets come from `/api/metrics`.
 **Why.** No accounts in the prototype, so no server-side profile. Nothing personal is stored.
 **Revisit** with accounts (roadmap *Later*).
+
+## D11. Only verified sources are cited (1.1.0, 2026-12-16)
+
+**Context.** The owner asked that only verified sources be cited. In 1.0, overviews and explainers were cited with an "uncertain" badge.
+**Decision.** Two floors in code: the build drops public sections below `KB_MIN_EVIDENCE` (default `sourced`), and the checker refuses any public passage below `CITE_MIN_EVIDENCE` (default `sourced`). Internal, role-gated content is exempt. Evidence badges are removed from the UI because every citation is verified.
+**Trade-off.** Ten documents stop being cited until verified (ISSUES #9); those questions get "not covered by verified sources". Accepted: a clear "not covered" is better than a citation to an unverified summary.
+

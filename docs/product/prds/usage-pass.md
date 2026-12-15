@@ -7,7 +7,7 @@
 | # | Requirement | Default |
 |---|---|---|
 | R1 | One session per visitor per window | 1 per 7 days |
-| R2 | A session is time-boxed and question-capped | 30 minutes, 10 questions |
+| R2 | A session is time-boxed and question-capped | 30 minutes, 1 question by default since 1.1.0 (10 in 1.0) |
 | R3 | "Visitor" survives cookie clearing: enforce on a signed cookie and an IP pseudonym | Both |
 | R4 | Site-wide daily ceiling | 5,000 questions |
 | R5 | Per-visitor API rate limit | 60 per minute |
@@ -19,7 +19,7 @@
 
 ## Acceptance criteria
 
-Unit and integration: 10 questions then 429 with `retryAt`; session time box; shared across cookie and IP; refunds; global ceiling 503; fail closed when D1 is down or the key is missing. e2e: weekly-limit message without a retry button; quota pill updates.
+Unit and integration: the configured questions (1 by default, 10 in a dedicated test) then 429 with `retryAt`; session time box; shared across cookie and IP; refunds; global ceiling 503; fail closed when D1 is down or the key is missing. e2e: weekly-limit message without a retry button; quota pill updates.
 
 ## Risks
 

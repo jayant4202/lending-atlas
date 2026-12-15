@@ -22,7 +22,7 @@
 
 ### Release checklist
 
-1. Update `package.json` version, CHANGELOG, [VERSION-HISTORY.md](VERSION-HISTORY.md) (with its *Rollback* section), [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md) results, [ISSUES.md](ISSUES.md), and SECURITY or PRIVACY if anything changed.
+1. Update `package.json` version, CHANGELOG, [VERSION-HISTORY.md](VERSION-HISTORY.md) (with its *Rollback* section), [ROADMAP.md](../product/ROADMAP.md), [TESTING.md](TESTING.md) results, [ISSUES.md](ISSUES.md), and SECURITY or PRIVACY if anything changed.
 2. Run `npm test` and `npm run test:e2e` locally.
 3. Commit in GitHub Desktop and push. Watch CI and the smoke workflow.
 4. Tag the release on GitHub: **Releases → Draft a new release → tag `vX.Y.Z` on `lending-atlas-main`**, with the CHANGELOG section as notes.
@@ -36,7 +36,7 @@
 4. **Workers Builds** (Cloudflare → Workers & Pages → lending-atlas → Settings → Build → Connect): repository `jayant4202/lending-atlas`, production branch `lending-atlas-main`, build command `npm run build`, deploy command `npm run deploy:ci`, non-production deploy command `npx wrangler versions upload`, root `/`. If migrations fail with an authentication error, add **Account · D1 · Edit** to the build token.
 5. **Custom domain:** declared in `wrangler.jsonc`; confirm it under Settings → Domains & Routes after the first deploy.
 6. **Repository ruleset** on `lending-atlas-main`: *Restrict deletions* and *Block force pushes*. Don't require signed commits (GitHub Desktop commits aren't signed). Optionally require the `ci.yml` checks.
-7. **Bot protection:** see [SECURITY.md → Hardening](../SECURITY.md#hardening-the-owner-should-do-in-cloudflare).
+7. **Bot protection:** see [SECURITY.md → Hardening](../../SECURITY.md#hardening-the-owner-should-do-in-cloudflare).
 
 ### Smoke test and bot protection
 
@@ -50,7 +50,7 @@ The `jayantgoswami.com` zone's bot protection challenges GitHub's runner IPs, so
 | Turn off generation (if ever on) | `GENERATION_ENABLED=false` or `GENERATIONS_PER_DAY_GLOBAL=0` |
 | Reset one visitor's pass (support) | `npx wrangler d1 execute lending-atlas --remote --command "DELETE FROM usage_pass WHERE subject = '<subject>'"` (subject from their reference id's `query_log.visitor_hash`) |
 | Delete a question on request | `DELETE FROM query_log WHERE trace_id = '<reference>'` and the matching `feedback` rows |
-| Add or update a KB document | [KNOWLEDGE-BASE.md](KNOWLEDGE-BASE.md) |
+| Add or update a KB document | [KNOWLEDGE-BASE.md](../product/KNOWLEDGE-BASE.md) |
 | Decrypt a stored question (investigations only) | Not exposed by the API. Use a one-off script with the keyring locally; record why in the incident log |
 
 ## Rotating secrets

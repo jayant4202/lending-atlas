@@ -1,31 +1,28 @@
 # Knowledge base
 
-The knowledge base (KB) is a folder of Markdown files under `kb/`, compiled at build time into a search index. It is the only thing Lending Atlas answers from. Governance and curation policy for product owners: [product/KB-GOVERNANCE.md](product/KB-GOVERNANCE.md). What has been verified: [VERIFICATION.md](VERIFICATION.md).
+The knowledge base (KB) is a folder of Markdown files under `kb/`, compiled at build time into a search index. It is the only thing Lending Atlas answers from. Governance and curation policy for product owners: [product/KB-GOVERNANCE.md](KB-GOVERNANCE.md). What has been verified: [VERIFICATION.md](../engineering/VERIFICATION.md).
 
-## Contents (v1.0.0, KB version `f38f940995e5`)
+## Contents (v1.1.0, KB version `15727a3435a6`)
 
-22 documents in 114 chunks: 11 RBI directions and circulars (sourced), 5 RBI overviews (uncertain), 5 infrastructure explainers and playbooks (uncertain), and 1 restricted fictional SOP to demonstrate access control. Full list: [SOURCES.md](../SOURCES.md) or the app's Sources tab.
+**Only verified text is cited.** Since 1.1.0 the build leaves out every section of a public document below `KB_MIN_EVIDENCE` (default `sourced`), and the checker refuses any public passage below `CITE_MIN_EVIDENCE`. The source files stay in `kb/` so they can be verified and brought back.
 
-Coverage by the original brief:
+Indexed: **12 documents in 63 chunks**: 11 RBI directions and circulars, all `sourced` (62 sections with paragraph references), and 1 restricted fictional SOP that demonstrates access control. Full list: [SOURCES.md](../../SOURCES.md) or the app's Sources page.
 
 | Area | Covered by |
 |---|---|
-| Digital lending, LSPs, DLG, KFS, cooling-off | `rbi-digital-lending-2025`, `rbi-kfs-2024` |
-| IRAC, prudential norms, NPA, SMA, provisioning | `rbi-irac-commercial-banks-2025`, `rbi-consolidation-2025` |
+| Digital lending, LSPs, DLG, KFS in digital loans, cooling-off | `rbi-digital-lending-2025` |
+| IRAC, prudential norms, NPA, SMA, provisioning | `rbi-irac-commercial-banks-2025` |
 | Credit and debit cards | `rbi-cards-commercial-banks-2025` |
 | Prepaid cards (PPI) | `rbi-ppi-2021` |
-| Forex cards | `rbi-forex-card-lrs` |
 | Credit line on UPI | `rbi-credit-line-upi-2023` |
 | Gold loans | `rbi-gold-silver-collateral-2025` |
-| Personal, home and mortgage loans, overdraft | `playbook-credit-products`, `rbi-floating-rate-emi-reset-2023`, `rbi-penal-charges-2023`, IRAC |
+| Penal charges on loans | `rbi-penal-charges-2023` |
 | Co-lending | `rbi-co-lending-2025` |
-| Payments: aggregators, authentication, failed transactions, refunds, reversals, duplicates | `rbi-payment-aggregators-2025`, `rbi-authentication-2025`, `rbi-failed-transactions-tat-2019`, `infra-payments-refunds-reversals` |
-| LOS, LMS, ledger and GL | `infra-los-lms-ledger` |
-| Fraud and risk monitoring, BRE and underwriting | `infra-fraud-risk-monitoring` |
-| TSP/PSP integrations, SDKs, security layers | `infra-integrations-sdk-security` |
-| Grievance redress | `rbi-integrated-ombudsman-2021` |
+| Payments: aggregators, authentication, failed-transaction TATs | `rbi-payment-aggregators-2025`, `rbi-authentication-2025`, `rbi-failed-transactions-tat-2019` |
 
-Not covered yet (the assistant says so): advisories and FAQs beyond these documents, KYC Master Direction, NBFC scale-based regulation, BBPS, card tokenisation, recovery-agent rules, and housing-finance specific directions. See [ROADMAP.md](ROADMAP.md).
+**Excluded until verified (ISSUES #9):** `rbi-consolidation-2025`, `rbi-floating-rate-emi-reset-2023`, `rbi-forex-card-lrs`, `rbi-integrated-ombudsman-2021`, `rbi-kfs-2024` (RBI overviews), and `infra-los-lms-ledger`, `infra-payments-refunds-reversals`, `infra-fraud-risk-monitoring`, `infra-integrations-sdk-security`, `playbook-credit-products` (editorial explainers). The build log lists them on every run.
+
+Not covered (the assistant says so): the topics above until verified, advisories and FAQs, KYC Master Direction, NBFC scale-based regulation, BBPS, card tokenisation, recovery-agent rules and housing-finance directions. See [ROADMAP.md](ROADMAP.md).
 
 ## Document format
 
@@ -72,6 +69,6 @@ For each chunk: BM25 term postings (with title and section boosts), a hashed cha
 2. Check every `sourced` statement against the primary source, add paragraph references, and set `last_verified`.
 3. Add golden-set cases to `eval/golden.json`, at least one answerable and, where useful, one that must be refused.
 4. Run `npm run build` and `npm test`. The build fails on invalid metadata or a quality drop.
-5. Record what was verified in [VERIFICATION.md](VERIFICATION.md), and release.
+5. Record what was verified in [VERIFICATION.md](../engineering/VERIFICATION.md), and release.
 
 The KB version (a hash of all sources) changes with any edit. It is shown in Status and the footer, logged with each question, and part of the answer-cache key, so stale cached answers are never served.

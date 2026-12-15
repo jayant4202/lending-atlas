@@ -4,7 +4,7 @@ How the knowledge base becomes an index, and how a question finds the right pass
 
 ## 1. Clean sources
 
-Only curated Markdown under `kb/` is indexed: no scraped HTML, PDFs or boilerplate. Each document carries validated metadata (see [KNOWLEDGE-BASE.md](../KNOWLEDGE-BASE.md)), and every statement line is self-contained, so a single line can be quoted and cited on its own. Source URLs are restricted to rbi.org.in hosts and the project repository.
+Only curated Markdown under `kb/` is indexed: no scraped HTML, PDFs or boilerplate. Each document carries validated metadata (see [KNOWLEDGE-BASE.md](../product/KNOWLEDGE-BASE.md)), and every statement line is self-contained, so a single line can be quoted and cited on its own. Source URLs are restricted to rbi.org.in hosts and the project repository.
 
 ## 2. Smart chunking
 

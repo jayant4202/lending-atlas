@@ -1,6 +1,6 @@
 # Engineering documentation
 
-For engineers who maintain, extend or review Lending Atlas. Start with [ARCHITECTURE.md](../ARCHITECTURE.md) for the big picture.
+For engineers who maintain, extend or review Lending Atlas. Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the big picture.
 
 | Document | What it covers |
 |---|---|
@@ -10,8 +10,18 @@ For engineers who maintain, extend or review Lending Atlas. Start with [ARCHITEC
 | [SECURITY-LAYERS.md](SECURITY-LAYERS.md) | Defence in depth from the browser to the database |
 | [ERROR-HANDLING.md](ERROR-HANDLING.md) | Error envelope, every error code, fallbacks, timeouts and what the visitor sees |
 | [TEST-EVIDENCE.md](TEST-EVIDENCE.md) | Which test proves which engineering claim, with results |
+| [SETUP.md](SETUP.md) | Local setup, every configuration variable, first deploy |
+| [OPERATIONS.md](OPERATIONS.md) | Deploys, releases, incidents, kill switches |
+| [OBSERVABILITY.md](OBSERVABILITY.md) | Logs, traces, metrics and the daily smoke test |
+| [ROLLBACK.md](ROLLBACK.md) | When and how to roll back, and what a rollback does not undo |
+| [VERSION-HISTORY.md](VERSION-HISTORY.md) | Detailed notes for every release, each with its rollback plan |
+| [TESTING.md](TESTING.md) | Test strategy, case catalogue and results per release |
+| [VERIFICATION.md](VERIFICATION.md) | How each knowledge-base source was checked against the regulator |
+| [ISSUES.md](ISSUES.md) | Known issues, incidents and their status |
+| [DATA-DICTIONARY.md](DATA-DICTIONARY.md) | Every table, column, key and retention rule |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, data flow and deployment |
 
-Related: [DATA-DICTIONARY.md](../DATA-DICTIONARY.md), [OBSERVABILITY.md](../OBSERVABILITY.md), [DECISIONS.md](../DECISIONS.md), [TESTING.md](../TESTING.md).
+Related: [DECISIONS.md](../product/DECISIONS.md) and the [product docs](../product/README.md).
 
 ## Code map
 

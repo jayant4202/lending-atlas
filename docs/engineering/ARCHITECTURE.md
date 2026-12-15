@@ -50,7 +50,7 @@ Lending Atlas is one Cloudflare Worker that serves a static UI and a JSON API. I
 | Ingestion | `scripts/build-kb.mjs` | Validate metadata, chunk by section, BM25 postings, vectors, ontology |
 | Eval gate | `scripts/eval.mjs` | Golden set: retrieval and answer quality; fails the build |
 
-Each service is documented in [engineering/SERVICES.md](engineering/SERVICES.md). The workflow and its maker–checker rules are in [engineering/AGENTIC-WORKFLOWS.md](engineering/AGENTIC-WORKFLOWS.md).
+Each service is documented in [engineering/SERVICES.md](SERVICES.md). The workflow and its maker–checker rules are in [engineering/AGENTIC-WORKFLOWS.md](AGENTIC-WORKFLOWS.md).
 
 ## Request flow: `POST /api/ask`
 
@@ -76,7 +76,7 @@ Each service is documented in [engineering/SERVICES.md](engineering/SERVICES.md)
 | Network drop or client timeout | "Can't reach Lending Atlas" or "taking too long", with retry | Retry reuses the same Idempotency-Key, so it is not charged twice |
 | Weekly limit reached | When the next session opens, without a retry button | 429 with `retryAt` |
 
-Details and messages: [engineering/ERROR-HANDLING.md](engineering/ERROR-HANDLING.md).
+Details and messages: [engineering/ERROR-HANDLING.md](ERROR-HANDLING.md).
 
 ## Scaling
 
@@ -88,4 +88,4 @@ Details and messages: [engineering/ERROR-HANDLING.md](engineering/ERROR-HANDLING
 
 ## Decisions
 
-Why it is built this way (extractive first, build-time index, hashed vectors instead of an embedding API, fail-closed quota, and so on): [DECISIONS.md](DECISIONS.md).
+Why it is built this way (extractive first, build-time index, hashed vectors instead of an embedding API, fail-closed quota, and so on): [DECISIONS.md](../product/DECISIONS.md).

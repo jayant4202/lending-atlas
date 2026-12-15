@@ -9,6 +9,9 @@ const pct = (a, p) => {
 };
 const ratio = (a, b) => (b ? Number((a / b).toFixed(3)) : null);
 
+// Plain-language labels for stored codes (the codes stay unchanged in the database and the API rows).
+const HUMAN = { answered: "Answered", partial: "Partly answered", no_answer: "Not covered", not_in_kb: "Not in verified sources", low_confidence: "Match too weak", out_of_scope: "Outside lending and payments", advice: "Asked for advice", unsafe_input: "Blocked input" };
+
 export function kbDatasets(kb) {
   const entries = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
   return [
@@ -73,10 +76,10 @@ export async function buildMetrics({ repo, kb, evalResult, days }) {
       };
       usageDatasets = [
         { id: "questions_by_day", label: "Questions per day", group: "Usage", kind: "series", unit: "questions", rows: m.daily.map((d) => ({ label: d.day, value: d.questions })) },
-        { id: "answered_by_day", label: "Answered vs not in knowledge base, per day", group: "Usage", kind: "stacked", unit: "questions", series: ["answered", "no_answer"], rows: m.daily.map((d) => ({ label: d.day, values: { answered: d.answered, no_answer: d.no_answer } })) },
+        { id: "answered_by_day", label: "Answered vs not covered, per day", group: "Usage", kind: "stacked", unit: "questions", series: ["answered", "no_answer"], rows: m.daily.map((d) => ({ label: d.day, values: { answered: d.answered, no_answer: d.no_answer } })) },
         { id: "latency_by_day", label: "Average answer latency per day", group: "Performance", kind: "series", unit: "ms", rows: m.daily.map((d) => ({ label: d.day, value: d.avg_latency })) },
-        { id: "status_breakdown", label: "Answer outcomes", group: "Quality (live)", kind: "category", unit: "questions", rows: m.byStatus.map((r) => ({ label: r.status, value: r.n })) },
-        { id: "no_answer_reasons", label: "Why questions went unanswered", group: "Quality (live)", kind: "category", unit: "questions", rows: m.byReason.filter((r) => r.reason !== "answered").map((r) => ({ label: r.reason, value: r.n })) },
+        { id: "status_breakdown", label: "Answer outcomes", group: "Quality (live)", kind: "category", unit: "questions", rows: m.byStatus.map((r) => ({ label: HUMAN[r.status] || r.status, value: r.n })) },
+        { id: "no_answer_reasons", label: "Why questions went unanswered", group: "Quality (live)", kind: "category", unit: "questions", rows: m.byReason.filter((r) => r.reason !== "answered").map((r) => ({ label: HUMAN[r.reason] || r.reason, value: r.n })) },
         { id: "feedback", label: "Visitor feedback", group: "Quality (live)", kind: "category", unit: "ratings", rows: m.feedback.map((f) => ({ label: f.rating === "up" ? "helpful" : `not helpful: ${f.reason}`, value: f.n })) },
         { id: "top_cited_docs", label: "Most cited sources", group: "Knowledge base", kind: "category", unit: "citations", rows: Object.entries(docCounts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ label: shortName.get(id) || id, value: n })) },
       ];

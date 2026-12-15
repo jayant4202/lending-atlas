@@ -1,10 +1,10 @@
 # Release gates for Lending Atlas (CLAUDE.md working rule 9). Runs on every push to EVERY branch,
 # every pull request, and on demand. Cloudflare Workers Builds deploys the default branch
 # (lending-atlas-main) by itself; protect it with a ruleset that requires these checks so a red gate
-# blocks a release (docs/OPERATIONS.md → Releases).
+# blocks a release (docs/engineering/OPERATIONS.md → Releases).
 #
 # Install step: `npm ci` when package-lock.json is committed, otherwise `npm install` (the first
-# release was prepared on a machine without npm; commit the lockfile CI uploads, see docs/ISSUES.md).
+# release was prepared on a machine without npm; commit the lockfile CI uploads, see docs/engineering/ISSUES.md).
 name: CI
 
 on:

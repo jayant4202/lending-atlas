@@ -25,7 +25,7 @@ The front end has no dependencies: charts, tooltips, popovers and the voice inte
 
 ## Knowledge-base sources
 
-The Reserve Bank of India's publications are public documents. Lending Atlas quotes short extracts, cites each to the paragraph and links to the original on rbi.org.in. It doesn't redistribute whole documents and isn't affiliated with or endorsed by RBI. Evidence levels: **sourced** means checked against RBI's published text with paragraph references (see [docs/VERIFICATION.md](docs/VERIFICATION.md)). **uncertain** means a summary or overview that couldn't be checked line by line, or editorial content.
+The Reserve Bank of India's publications are public documents. Lending Atlas quotes short extracts, cites each to the paragraph and links to the original on rbi.org.in. It doesn't redistribute whole documents and isn't affiliated with or endorsed by RBI. Evidence levels: **sourced** means checked against RBI's published text with paragraph references (see [docs/engineering/VERIFICATION.md](docs/engineering/VERIFICATION.md)). **uncertain** means a summary or overview that couldn't be checked line by line, or editorial content.
 
 | KB document | Source | Reference | Evidence |
 |---|---|---|---|

@@ -15,11 +15,11 @@ async function askWith(page, status, body, headers = {}) {
 
 test("weekly limit: clear message with the reopening time and no retry button", async ({ page }) => {
   const alert = await askWith(page, 429, { error: { code: "weekly_limit", message: "You've used your session for this week.", retryable: true, retryAt: "2026-12-22T10:00:00.000Z", usage: { enabled: true, state: "used", nextSessionAt: "2026-12-22T10:00:00.000Z" } } });
-  await expect(alert).toContainText("Weekly limit reached");
+  await expect(alert).toContainText("You've used this week's free question");
   await expect(alert).toContainText("You can ask again from");
   await expect(alert.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeDisabled();
-  await expect(page.locator("#quota")).toContainText("Weekly session used");
+  await expect(page.locator("#quota")).toContainText("used this week's free");
 });
 
 test("service outage: names the problem, shows a reference and offers retry", async ({ page }) => {
@@ -61,7 +61,7 @@ test("retry reuses the same Idempotency-Key", async ({ page }) => {
 test("status page shows an outage when health is unreachable", async ({ page }) => {
   await page.route("**/api/health", (route) => route.abort("failed"));
   await page.goto("/#status");
-  await expect(page.locator("#status-overall")).toContainText("Couldn't reach the service");
+  await expect(page.locator("#status-summary")).toContainText("Couldn't reach the service");
 });
 
 test("dashboard survives a metrics failure with a clear message", async ({ page }) => {

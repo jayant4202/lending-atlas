@@ -114,12 +114,18 @@ test("workflow: multi-part question gets one section per part", async () => {
   assert.notEqual(a.status, "no_answer");
 });
 
-test("workflow: notices for PII and uncertain evidence", async () => {
-  const a = await ask("My phone is 9876543210. How do we prevent duplicate payments?");
+test("workflow: PII notice, and only verified (sourced) text is cited", async () => {
+  const a = await ask("My phone is 9876543210. What is the maximum LTV for a gold loan?");
   assert.ok(a.notices.some((n) => /removed from your question/.test(n)));
   assert.ok(!a.query.includes("9876543210"));
-  assert.equal(a.evidence, "uncertain");
-  assert.ok(a.notices.some((n) => /uncertain/.test(n)));
+  assert.notEqual(a.status, "no_answer");
+  assert.ok(a.citations.every((c) => c.evidence === "sourced" || c.evidence === "tested"), "nothing below the citation floor is cited");
+});
+
+test("workflow: topics with only unverified sources are refused, not guessed", async () => {
+  const a = await ask("How do we prevent duplicate payments?");
+  assert.equal(a.status, "no_answer");
+  assert.equal(a.citations.length, 0);
 });
 
 test("golden set: every case passes against the compiled knowledge base", async () => {

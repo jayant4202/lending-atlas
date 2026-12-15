@@ -4,17 +4,36 @@ import { expectAccessible, watchConsole, freshVisitor } from "./helpers.js";
 
 test.beforeEach(async ({ page }, testInfo) => { await freshVisitor(page, testInfo); });
 
-test("ask journey: example question → cited, checked answer → citation popover → feedback", async ({ page }) => {
+test("home: assistant plus a dashboard glance; no tagline, no portfolio link, no build line", async ({ page }) => {
   const errors = watchConsole(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Ask about lending/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Home" })).toHaveAttribute("aria-selected", "true");
+  // #q, not getByLabel: in Firefox, getByLabel followed by an axe scan of this page crashes the test browser (ISSUES.md).
+  await expect(page.locator("#q")).toBeVisible();
+  await expect(page.locator("#home-kpis .kpi")).toHaveCount(4);
+  await expect(page.locator("#home-charts .chart")).toHaveCount(2);
+  await expect(page.locator("body")).not.toContainText("Cited answers on Indian lending and payments rules");
+  await expect(page.locator("body")).not.toContainText("Information only, not advice");
+  await expect(page.locator("footer")).not.toContainText(/portfolio|jayantgoswami\.com/i);
+  await expect(page.locator("body")).not.toContainText(/commit [0-9a-f]{7}|knowledge base [0-9a-f]{12}/);
+  await expect(page.locator(".bg svg")).toBeAttached();
+  await expectAccessible(page, "home");
+  expect(errors).toEqual([]);
+});
+
+test("ask journey: example question → cited, checked answer → citation popover → feedback", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/#ask");
+  await expect(page.locator("#panel-ask #assistant")).toBeVisible();
+  await expect(page.locator("#panel-ask .glance")).toHaveCount(0);
   await page.getByRole("button", { name: /maximum LTV for a gold loan/ }).click();
   await expect(page.getByLabel("Your question")).toHaveValue(/gold loan/);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const answer = page.getByRole("article", { name: "Answer" });
   await expect(answer).toBeVisible();
   await expect(answer).toContainText("85 per cent");
-  await expect(answer.locator(".badge.ev-sourced").first()).toBeVisible();
+  await expect(answer).toContainText("From verified sources");
+  await expect(answer.locator(".badge.ev-uncertain, .badge.ev-sourced")).toHaveCount(0);
   await expect(answer.getByRole("heading", { name: "Sources" })).toBeVisible();
   const cite = answer.locator("a.cite").first();
   await expect(cite).toHaveAttribute("href", /^https:\/\/(www\.)?rbi\.org\.in\//);
@@ -27,44 +46,75 @@ test("ask journey: example question → cited, checked answer → citation popov
   await page.getByRole("button", { name: "Not helpful" }).click();
   await page.getByLabel("What was wrong?").selectOption("incomplete");
   await expect(answer).toContainText("logged for review");
-  await expect(page.locator("#quota")).toContainText("questions left");
   await expectAccessible(page, "answer");
   expect(errors).toEqual([]);
 });
 
-test("no-answer: off-topic question says so instead of guessing", async ({ page }) => {
+test("the answer follows you between Home and Ask (one shared assistant)", async ({ page }) => {
   await page.goto("/");
+  await page.getByLabel("Your question").fill("When does a term loan become an NPA?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("article", { name: "Answer" })).toBeVisible();
+  await page.getByRole("tab", { name: "Ask" }).click();
+  await expect(page.locator("#panel-ask").getByRole("article", { name: "Answer" })).toBeVisible();
+});
+
+test("no-answer: off-topic and unverified topics say so instead of guessing", async ({ page }) => {
+  await page.goto("/#ask");
   await page.getByLabel("Your question").fill("Who won the cricket world cup?");
   await page.keyboard.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
   const answer = page.getByRole("article", { name: "Answer" });
   await expect(answer).toContainText(/outside what Lending Atlas covers|couldn't find this in the knowledge base/);
   await expect(answer.locator("a.cite")).toHaveCount(0);
+  await page.getByLabel("Your question").fill("How do we prevent duplicate payments?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("article", { name: "Answer" })).toContainText("duplicate payments");
+  await expect(page.getByRole("article", { name: "Answer" }).locator("a.cite")).toHaveCount(0);
 });
 
 test("advice requests are declined with a pointer to the rules", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#ask");
   await page.getByLabel("Your question").fill("Which is the best credit card for me?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("article", { name: "Answer" })).toContainText("doesn't recommend specific products");
 });
 
 test("multi-part question renders a section per part and the workflow trace", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#ask");
   await page.getByLabel("Your question").fill("What is the LTV for gold loans and how long can a bullet loan run?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const answer = page.getByRole("article", { name: "Answer" });
   await expect(answer.locator(".section-q")).toHaveCount(2);
   await answer.getByText(/How this answer was made/).click();
-  // First run shows the agent steps; a repeat question is served from the edge cache and says so.
   await expect(answer.locator(".workflow li").filter({ hasText: /verifier\.check|cache\.hit/ }).first()).toBeVisible();
 });
 
-test("dashboard: KPIs and charts render, custom chart and KPI persist, export uses print", async ({ page }) => {
+test("mic: a second press stops listening immediately", async ({ page }) => {
+  await page.addInitScript(() => {
+    // A fake recogniser that, like Safari, never fires onend after stop(): only abort() is observable.
+    window.__aborts = 0;
+    window.SpeechRecognition = window.webkitSpeechRecognition = class { start() {} stop() {} abort() { window.__aborts++; } };
+  });
+  await page.goto("/#ask");
+  await page.getByRole("button", { name: "Ask by voice" }).click();
+  await expect(page.getByRole("button", { name: "Stop listening" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#voice-status")).toContainText("Listening");
+  await page.getByRole("button", { name: "Stop listening" }).click();
+  await expect(page.getByRole("button", { name: "Ask by voice" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#voice-status")).not.toContainText("Listening");
+  expect(await page.evaluate(() => window.__aborts)).toBe(1);
+});
+
+test("dashboard: multi-colour charts with captions, custom chart and KPI persist, export uses print", async ({ page }) => {
   await page.goto("/#dashboard");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  await expect(page.locator(".kpi").first()).toBeVisible();
-  await expect(page.locator(".kpi", { hasText: "Eval pass rate" })).toContainText("%");
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  await expect(page.locator("#kpis .kpi").first()).toBeVisible();
+  await expect(page.locator("#kpis .kpi", { hasText: "Test questions passed" })).toContainText("%");
   await expect(page.locator("#charts .chart").first()).toBeVisible();
+  const product = page.locator("#charts .chart", { hasText: "documents per product" });
+  await expect(product.locator(".c-caption")).toContainText("verified sources cover each product");
+  const fills = await product.locator("svg rect").evaluateAll((rs) => new Set(rs.map((r) => getComputedStyle(r).fill)).size);
+  expect(fills).toBeGreaterThan(2);
   const before = await page.locator("#charts .chart").count();
   await page.getByText("Build your own chart or KPI", { exact: true }).click();
   await page.locator("#cb-dataset").selectOption("kb_docs_by_type");
@@ -93,18 +143,20 @@ test("dashboard: KPIs and charts render, custom chart and KPI persist, export us
 test("chart tooltip appears on hover and focus; table view available", async ({ page }) => {
   await page.goto("/#dashboard");
   const chart = page.locator("#charts .chart", { hasText: "documents per product" });
-  const bar = chart.locator("rect.bar").first();
-  await bar.focus();
+  await chart.locator("svg rect").first().focus();
   await expect(chart.locator(".tip")).toBeVisible();
   await chart.getByText("Show as table").click();
   await expect(chart.locator("table")).toBeVisible();
 });
 
-test("sources: lists public documents with evidence labels and filters", async ({ page }) => {
+test("sources: verified RBI sources only, each card opens the regulator's page, filters work", async ({ page }) => {
   await page.goto("/#sources");
   await expect(page.locator(".kb-doc").first()).toBeVisible();
   const total = await page.locator(".kb-doc").count();
-  expect(total).toBeGreaterThan(10);
+  expect(total).toBeGreaterThan(8);
+  for (const href of await page.locator(".kb-doc").evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(href).toMatch(/^https:\/\/(www\.)?rbi\.org\.in\//);
+  await expect(page.locator(".kb-doc").first()).toHaveAttribute("target", "_blank");
+  await expect(page.locator("#panel-sources")).not.toContainText(/public documents, \d+ sections|knowledge base version|uncertain/);
   await expect(page.locator(".kb-doc", { hasText: "Internal collections" })).toHaveCount(0);
   await page.getByLabel("Filter sources").fill("gold");
   await expect(page.locator(".kb-doc")).not.toHaveCount(total);
@@ -112,25 +164,55 @@ test("sources: lists public documents with evidence labels and filters", async (
   await expectAccessible(page, "sources");
 });
 
-test("status: every service reports, canary answer check passes", async ({ page }) => {
+test("status: services × status/metrics matrix, canary answer check passes", async ({ page }) => {
   await page.goto("/#status");
-  await expect(page.locator("#status-overall")).toHaveText(/All systems operational|degraded/);
-  await expect(page.locator(".status-list li")).toHaveCount(9);
-  await expect(page.locator(".status-list li", { hasText: "Answer agents" })).toContainText("Maker–checker approved");
-  await expect(page.locator(".status-list li", { hasText: "Live AI generation" })).toContainText("Off by design");
+  await expect(page.locator("#status-summary .overall")).toContainText(/All systems operational|degraded/);
+  const matrix = page.getByRole("table", { name: "Service status and key metrics" });
+  await expect(matrix).toBeVisible();
+  await expect(matrix.locator("tbody tr:not(.group)")).toHaveCount(9);
+  await expect(matrix.getByRole("row", { name: /Answer agents/ })).toContainText("Maker–checker approved");
+  await expect(matrix.getByRole("row", { name: /Live AI generation/ })).toContainText("Off by design");
+  await expect(page.locator("#status-summary")).toContainText("API requests, 24 h");
   await expectAccessible(page, "status");
 });
 
-test("guide and about: usage limits, privacy and licence are stated", async ({ page }) => {
+test("how it works: select a stage, play the flow", async ({ page }) => {
+  await page.goto("/#how");
+  await expect(page.getByRole("heading", { name: "How it works", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: /Checker/ }).click();
+  await expect(page.locator("#stage-detail")).toContainText("verifies every point");
+  await page.getByRole("button", { name: /Play the flow/ }).click();
+  await expect(page.locator("#stage-detail")).toContainText("Privacy guard");
+  await expectAccessible(page, "how it works");
+});
+
+test("how to use: interactive steps, Try it fills the box without asking", async ({ page }) => {
   await page.goto("/#guide");
-  await expect(page.getByRole("heading", { name: "How to use Lending Atlas" })).toBeVisible();
-  await expect(page.locator("#guide-limits")).toContainText("every 7 days");
+  await expect(page.locator("#guide-limits")).toContainText(/can ask (one question|\d+ questions) every 7 days/);
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(page.getByRole("tab", { name: /Read the checked answer/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /Ask a question/ }).click();
   await expectAccessible(page, "guide");
-  await page.getByRole("link", { name: "Privacy and licence" }).click();
-  await expect(page.getByRole("heading", { name: "About, privacy and licence" })).toBeVisible();
-  await expect(page.locator("#panel-about")).toContainText("MIT licence");
-  await expect(page.locator("#panel-about")).toContainText("deleted automatically after 30 days");
-  await expectAccessible(page, "about");
+  await page.getByRole("button", { name: "Try this question" }).click();
+  await expect(page).toHaveURL(/#ask$/);
+  await expect(page.getByLabel("Your question")).toHaveValue(/gold loan/);
+  await expect(page.getByRole("article", { name: "Answer" })).toHaveCount(0);
+});
+
+test("footer pages open in the same tab: About, Disclaimer, Privacy, Licence, Version history", async ({ page }) => {
+  await page.goto("/");
+  const pages = [["About", "About Lending Atlas", "banks, NBFCs and fintechs"], ["Disclaimer", "Disclaimer", "isn't legal, regulatory"], ["Privacy", "Privacy", "deleted automatically after 30 days"], ["Licence", "Licence", "MIT licence"], ["Version history", "Version history", "1.1.0"]];
+  for (const [link, heading, text] of pages) {
+    await page.locator("footer").getByRole("link", { name: link, exact: true }).click();
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await expect(page.locator("main")).toContainText(text);
+    expect(page.context().pages()).toHaveLength(1);
+  }
+  await expect(page.getByRole("tab", { name: "About" })).toHaveCount(0);
+  await expectAccessible(page, "version history");
+  await page.getByRole("link", { name: "Lending Atlas home" }).click();
+  await expect(page).toHaveURL(/#home$/);
+  await expect(page.getByRole("tab", { name: "Home" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("tabs: keyboard navigation with arrow keys and deep links", async ({ page, isMobile }) => {
@@ -141,19 +223,25 @@ test("tabs: keyboard navigation with arrow keys and deep links", async ({ page, 
   await expect(page.getByRole("tab", { name: "Dashboard" })).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/#dashboard$/);
   await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "About" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "How to use" })).toBeFocused();
   await page.keyboard.press("/");
   await expect(page.getByLabel("Your question")).toBeFocused();
 });
 
-test("theme toggle cycles and persists", async ({ page }) => {
+test("theme menu: choose Light, persists, then Dark", async ({ page }) => {
   await page.goto("/");
-  const btn = page.locator("#theme-toggle");
+  const btn = page.getByRole("button", { name: /Change theme/ });
   await btn.click();
+  await expect(page.getByRole("menu", { name: "Theme" })).toBeVisible();
+  await page.getByRole("menuitemradio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByRole("menu", { name: "Theme" })).toBeHidden();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expectAccessible(page, "light theme");
   await btn.click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.waitForTimeout(400); // let the 0.15 s colour transitions settle before measuring contrast
+  await expectAccessible(page, "dark theme");
 });

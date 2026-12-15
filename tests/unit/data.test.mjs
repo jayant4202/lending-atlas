@@ -12,6 +12,7 @@ import { KB } from "../../src/generated/kb-index.js";
 import { EVAL } from "../../src/generated/eval.js";
 
 const cfg = loadConfig({});
+const cfg10 = loadConfig({ QUESTIONS_PER_SESSION: "10" });
 const subjects = ["c:aaa", "i:bbb"];
 
 test("repo: counters expire and increment atomically", async () => {
@@ -45,10 +46,21 @@ test("repo: idempotency insert-once, feedback upsert, query log uniqueness and p
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM query_log").get().n, 0);
 });
 
-test("quota: one 10-question session per 7 days, shared across cookie and IP subjects", async () => {
+test("quota: default is one question per visitor per 7 days", async () => {
+  const quota = makeQuotaService(makeRepo(createD1()), cfg, () => Date.UTC(2026, 11, 15, 10));
+  assert.equal(cfg.questionsPerSession, 1);
+  const used = await quota.consume({ subjects });
+  assert.equal(used.questionsLeft, 0);
+  const st = await quota.status({ subjects });
+  assert.equal(st.state, "used");
+  assert.equal(st.questionsUsed, 1);
+  await assert.rejects(quota.consume({ subjects }), (e) => e.code === "weekly_limit");
+});
+
+test("quota: a configured 10-question session per 7 days, shared across cookie and IP subjects", async () => {
   let now = Date.UTC(2026, 11, 15, 10);
   const repo = makeRepo(createD1());
-  const quota = makeQuotaService(repo, cfg, () => now);
+  const quota = makeQuotaService(repo, cfg10, () => now);
   assert.equal((await quota.status({ subjects })).state, "available");
   for (let i = 1; i <= 10; i++) assert.equal((await quota.consume({ subjects })).questionsLeft, 10 - i);
   await assert.rejects(quota.consume({ subjects }), (e) => e instanceof QuotaError && e.code === "weekly_limit" && Boolean(e.retryAt));
@@ -61,7 +73,7 @@ test("quota: one 10-question session per 7 days, shared across cookie and IP sub
 
 test("quota: session time box ends the session even with questions left", async () => {
   let now = Date.UTC(2026, 11, 15, 10);
-  const quota = makeQuotaService(makeRepo(createD1()), cfg, () => now);
+  const quota = makeQuotaService(makeRepo(createD1()), cfg10, () => now);
   await quota.consume({ subjects });
   now += 31 * 60000;
   await assert.rejects(quota.consume({ subjects }), (e) => e.code === "weekly_limit");
@@ -70,7 +82,7 @@ test("quota: session time box ends the session even with questions left", async 
 test("quota: refunds, global ceiling and fail-closed behaviour", async () => {
   const db = createD1();
   const repo = makeRepo(db);
-  const quota = makeQuotaService(repo, loadConfig({ QUESTIONS_PER_DAY_GLOBAL: "2" }));
+  const quota = makeQuotaService(repo, loadConfig({ QUESTIONS_PER_DAY_GLOBAL: "2", QUESTIONS_PER_SESSION: "10" }));
   await quota.consume({ subjects });
   await quota.refund({ subjects });
   assert.equal((await quota.status({ subjects })).questionsLeft, 10);

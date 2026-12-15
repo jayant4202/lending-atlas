@@ -1,6 +1,6 @@
 # Privacy
 
-Lending Atlas is a public demo with no accounts. This page is the plain-language privacy notice; the same points appear in the site's **About** tab. Technical controls are in [SECURITY.md](SECURITY.md) and the data model in [docs/DATA-DICTIONARY.md](docs/DATA-DICTIONARY.md).
+Lending Atlas is a public demo with no accounts. This page is the plain-language privacy notice; the same points appear in the site's **About** tab. Technical controls are in [SECURITY.md](SECURITY.md) and the data model in [docs/engineering/DATA-DICTIONARY.md](docs/engineering/DATA-DICTIONARY.md).
 
 ## What is collected, and why
 
@@ -20,7 +20,7 @@ Voice input uses your browser's built-in speech recognition. Lending Atlas recei
 
 ## Live AI generation
 
-Live generation is off. If it is turned on in a later release, masked questions and the relevant knowledge-base passages are sent to Anthropic's API to write the answer, and this notice and the About tab will say so before it goes live.
+Live generation is off. If it is turned on in a later release, masked questions and the relevant knowledge-base passages are sent to Anthropic's API to write the answer, and this notice and the app's Privacy page will say so before it goes live.
 
 ## Your choices
 

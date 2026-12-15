@@ -7,7 +7,7 @@ Lending Atlas answers only from its knowledge base, so the knowledge base has to
 | Level | Meaning | Enforcement |
 |---|---|---|
 | **sourced** | Each statement was checked against the RBI publication's own text, with paragraph or annex-row references in the section header (`> evidence: sourced · para 19, para 20`) | `scripts/build-kb.mjs` fails the build if a `sourced` section has no reference, or if a section claims a higher level than its document. The checker (verifier) carries each bullet's level into the answer, and the UI shows it on every citation |
-| **uncertain** | Overview, summary or original editorial content not checked line by line | Shown with an "uncertain" badge and a "verify at source" notice. An answer whose citations are all uncertain is labelled uncertain overall |
+| **uncertain** | Overview, summary or original editorial content not checked line by line | **Never cited since 1.1.0.** Public sections at this level are left out of the index (`KB_MIN_EVIDENCE`) and the checker refuses them (`CITE_MIN_EVIDENCE`). Internal, role-gated documents are exempt |
 | tested | Reserved for statements proven by running code (not used by the v1.0.0 KB) | |
 
 ## Method (v1.0.0, 2026-12-15)

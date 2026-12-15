@@ -33,11 +33,14 @@
 | Commit `package-lock.json` (ISSUES #6) | Reproducible installs |
 | First production smoke and live suite; record in TESTING | "Done" means verified where it runs |
 | Portfolio 1.10.0: Demos card, home card, case study | Visitors can find it |
+| **1.1.0 shipped (2026-12-16):** redesign, home dashboard glance, How it works, interactive guide, status matrix, verified-only citations, one question per visitor per week, docs split into product and engineering | Owner feedback on 1.0 |
+| Portfolio 1.10.1: positioned as an AI co-pilot; expected-impact case study | Clearer story for visitors |
 
 ## 4. Next: v1.1 "Sharper answers" (January 2027)
 
 | Enhancement | Value |
 |---|---|
+| **Verify the 10 excluded documents** (5 RBI overviews, 5 infrastructure explainers) against primary sources so they can be cited again (ISSUES #9) | Restores coverage of KFS, forex cards, ombudsman, EMI reset, LOS/LMS and refunds without weakening the verified-only rule |
 | Golden set to 60+ cases, including penal charges, refunds, reconciliation, forex cards and KFS | Measure what we claim to cover |
 | Ontology: late payment ↔ penal charges, EMI delay, and other synonyms from "not in KB" logs (ISSUES #1) | Fewer low-confidence answers |
 | KB additions: KYC Master Direction, NBFC scale-based regulation, card tokenisation, recovery agents, BBPS | Coverage asked for in the brief ("advisories etc.") |
@@ -69,7 +72,8 @@
 
 | Item | Severity |
 |---|---|
-| Late-payment question answered from the playbook, not the penal-charges circular (ISSUES #1) | S3 |
+| Late-payment question answered from the playbook, not the penal-charges circular (ISSUES #1; since 1.1.0 the playbook is excluded, so re-test) | S3 |
+| Topics only covered by unverified documents answer "not covered" (ISSUES #9) | S3 |
 | Lockfile missing (ISSUES #6) | S3 |
 | Dashboard KB counts include the restricted document (ISSUES #3) | S3 |
 | Linear chunk scan in retrieval; move to postings-only candidate generation past 1,000 chunks | Debt |
@@ -79,7 +83,8 @@
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | KB goes stale as RBI amends directions | High | Wrong answers | Monthly review, 120-day stale warnings, `last_verified` shown on every citation |
-| Visitors treat answers as legal advice | Medium | Reputational | Disclaimer on every answer, advice refusals, "verify at source" links |
+| Visitors treat answers as legal advice | Medium | Reputational | Disclaimer page in every footer, advice refusals, every source opens on rbi.org.in |
+| One question a week is too few to judge the product | Medium | Fewer return visits | Example questions, interactive guide and How it works explain it without spending the question; `QUESTIONS_PER_SESSION` is config |
 | Live generation enabled without a live test | Low | Cost or quality surprise | Enablement checklist in SETUP, mocked tests, daily cap |
 | Bot Fight Mode blocks legitimate visitors or CI | Medium | Broken demo | Smoke via workers.dev, VPN test in the launch checklist |
 | Shared-IP visitors blocked by the weekly pass | Medium | Lost demo views | ISSUES #2, v1.1 |

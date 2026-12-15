@@ -1,6 +1,6 @@
 // Quota service: the weekly usage pass.
 //
-// Policy (configurable, docs/SETUP.md): each unique visitor gets SESSIONS_PER_WINDOW (default 1)
+// Policy (configurable, docs/engineering/SETUP.md): each unique visitor gets SESSIONS_PER_WINDOW (default 1)
 // session per QUOTA_WINDOW_DAYS (default 7). A session lasts SESSION_MINUTES (default 30) and allows
 // QUESTIONS_PER_SESSION (default 10) questions. Browsing the dashboard, status page and guide is free.
 // Fails closed: if the store can't be read or written, no question is answered.
@@ -35,7 +35,7 @@ export function makeQuotaService(repo, cfg, clock = () => Date.now()) {
     return {
       enabled: true,
       state: open ? "in_session" : canStartAnother ? "available" : "used",
-      questionsUsed: open ? p.questions_used : 0,
+      questionsUsed: open || !canStartAnother ? p.questions_used : 0,
       questionsLeft: open ? cfg.questionsPerSession - p.questions_used : canStartAnother ? cfg.questionsPerSession : 0,
       questionsPerSession: cfg.questionsPerSession,
       sessionEndsAt: open ? fmt(p.session_ends_at) : null,

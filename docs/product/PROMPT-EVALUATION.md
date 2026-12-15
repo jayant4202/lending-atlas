@@ -16,7 +16,7 @@ How Lending Atlas scores questions, retrieval and answers, and how prompt or wor
 
 ## The golden set
 
-`eval/golden.json`, 25 cases (v1.0.0): 20 answerable and 5 that must be refused. Each case lists the question (`q`), the expected status (`expect_status`: `answered` or `no_answer`), and optionally one expected document (`expect_doc`), one phrase the answer must contain (`expect_text`) and a document that must not be cited (`forbid_doc`). Cases run as the public role. Categories and gaps are listed in [TESTING.md](../TESTING.md#golden-set-evalgoldenjson-25-cases).
+`eval/golden.json`, 25 cases (v1.0.0): 20 answerable and 5 that must be refused. Each case lists the question (`q`), the expected status (`expect_status`: `answered` or `no_answer`), and optionally one expected document (`expect_doc`), one phrase the answer must contain (`expect_text`) and a document that must not be cited (`forbid_doc`). Cases run as the public role. Categories and gaps are listed in [TESTING.md](../engineering/TESTING.md#golden-set-evalgoldenjson-25-cases).
 
 **Rules for adding cases:** add at least one case for every new document; turn every confirmed 👎 *wrong* and every in-scope "not in KB" question into a case; keep at least 20% refusal cases; never edit a case to make a failing build pass without recording why in VERSION-HISTORY.
 

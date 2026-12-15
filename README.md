@@ -1,25 +1,28 @@
 # Lending Atlas
 
-**Cited answers on Indian lending and payments rules, for the people who build lending and payments products.**
+**An AI co-pilot for teams building lending and payments products at Indian banks, NBFCs and fintechs.**
 
-Lending Atlas is a retrieval-augmented (RAG) assistant for product managers, engineers, business analysts, data analysts and operations managers at Indian banks, NBFCs and fintechs. Ask about RBI rules on digital lending, gold loans, cards, prepaid instruments, credit lines on UPI, IRAC and provisioning, co-lending, payment aggregators, authentication and failed-transaction TATs. You can also ask about the infrastructure behind them: LOS, LMS, ledger and GL, refunds, reversals, duplicate payments, fraud monitoring, BRE and underwriting, vendor integrations and SDKs. Every point in an answer is cited to a source. **If the answer isn't in the knowledge base, it says so instead of guessing.**
+Lending Atlas answers questions from product managers, engineers, business and data analysts, and operations and compliance teams about RBI rules on digital lending, gold loans, cards, prepaid instruments, credit lines on UPI, IRAC and provisioning, co-lending, payment aggregators, authentication and failed-transaction TATs. Every point in an answer is cited to the **verified** RBI paragraph it comes from: only text checked against the regulator can be cited, enforced in code. **If the verified sources don't cover a question, it says so instead of guessing.**
 
-- **Live demo:** https://lending-atlas.apps.jayantgoswami.com (one 30-minute, 10-question session per visitor per week)
+- **Live demo:** https://lending-atlas.apps.jayantgoswami.com (one free question per visitor per week)
 - **Case study:** https://jayantgoswami.com/case-studies/lending-atlas
-- **Status:** v1.0.0, prototype. Live AI generation is built but **off**. Answers are assembled from verbatim source sentences, so they cost nothing and cannot hallucinate.
+- **Status:** v1.1.0, prototype. Live AI generation is built but **off**. Answers are assembled from verbatim source sentences, so they cost nothing and cannot hallucinate.
 
 ## What it does
 
 | Feature | How |
 |---|---|
 | Ask by typing or voice | Text box, or the browser's own speech recognition (`en-IN`); no audio reaches the server |
-| Grounded, structured answers | Bulleted points per sub-question, each with a numbered citation, evidence label and confidence |
+| Grounded, structured answers | Bulleted points per sub-question, each with a numbered citation and a source-match label; only verified sources are cited |
 | Citations UX | Hover or focus a citation to see document, section, paragraph reference, issue date and verification date; click to open the source |
 | No-guess boundaries | Out-of-scope, low-confidence, advice-seeking and injection attempts get a clear "won't guess" answer with the nearest sources |
-| Dashboard | KPI tiles and charts: usage, answer rate, "not in KB" rate, feedback, latency, offline eval, KB coverage. Build your own charts and KPIs; export to PDF |
-| Sources | Browse every public document with its evidence label and verification date |
-| Status | Live health of every service, including a canary question through the full maker–checker workflow |
-| How to use, About | Interface guide, usage limits, privacy and licence |
+| Home | The assistant plus a glance at the dashboard (four KPIs, two charts) |
+| Dashboard | Multi-coloured KPI tiles and charts with plain-language captions: usage, answer rate, "not covered" rate, feedback, latency, offline eval, KB coverage. Build your own charts and KPIs; export to PDF |
+| Sources | Every verified RBI publication; each card opens it on the RBI website |
+| Status | A services × status / metrics matrix, including a canary question through the full maker–checker workflow |
+| How it works, How to use | A selectable, playable view of the answer workflow; a five-step interactive guide |
+| Footer pages | About, Disclaimer, Privacy, Licence and Version history, each in the same tab |
+| Theme | Dark, Light or System from a menu; an animated payments-and-AI background that pauses for reduced motion |
 
 ## Architecture in one picture
 
@@ -38,7 +41,7 @@ Orchestrator: planner (query) → policy (RBAC) → retriever (BM25 + vectors, R
                                                                    * generator is off by default
 ```
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/engineering/](docs/engineering/README.md).
+Details: [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) and [docs/engineering/](docs/engineering/README.md).
 
 ## Quality, measured
 
@@ -65,7 +68,7 @@ npm run db:migrate:local
 npm run dev
 ```
 
-Open http://localhost:8787. Full setup, every configuration variable and the secrets commands: [docs/SETUP.md](docs/SETUP.md).
+Open http://localhost:8787. Full setup, every configuration variable and the secrets commands: [docs/engineering/SETUP.md](docs/engineering/SETUP.md).
 
 ## Tests
 
@@ -81,17 +84,17 @@ npm run test:e2e
 npm run lighthouse
 ```
 
-61 unit, integration and service tests. 88 end-to-end tests across Chromium, Firefox, WebKit, mobile Chrome and mobile Safari, with axe accessibility checks. Lighthouse budgets. Results per release: [docs/TESTING.md](docs/TESTING.md).
+63 unit, integration and service tests. 115 end-to-end tests across Chromium, Firefox, WebKit, mobile Chrome and mobile Safari, with axe accessibility checks. Lighthouse budgets. Results per release: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
 ## Documentation
 
 | For | Read |
 |---|---|
-| Everyone | [CHANGELOG](CHANGELOG.md) · [ROADMAP](docs/ROADMAP.md) · [VERSION-HISTORY](docs/VERSION-HISTORY.md) · [ISSUES](docs/ISSUES.md) |
+| Everyone | [CHANGELOG](CHANGELOG.md) · [ROADMAP](docs/product/ROADMAP.md) · [VERSION-HISTORY](docs/engineering/VERSION-HISTORY.md) · [ISSUES](docs/engineering/ISSUES.md) |
 | Product managers | [docs/product/](docs/product/README.md): user journeys, PRDs, prompt and answer evaluation, KB governance, metrics |
 | Engineers | [docs/engineering/](docs/engineering/README.md): services, agentic workflows, retrieval, security layers, error handling, test evidence |
-| Operators | [SETUP](docs/SETUP.md) · [OPERATIONS](docs/OPERATIONS.md) · [OBSERVABILITY](docs/OBSERVABILITY.md) · [ROLLBACK](docs/ROLLBACK.md) |
-| Data | [DATA-DICTIONARY](docs/DATA-DICTIONARY.md) · [KNOWLEDGE-BASE](docs/KNOWLEDGE-BASE.md) · [VERIFICATION](docs/VERIFICATION.md) |
+| Operators | [SETUP](docs/engineering/SETUP.md) · [OPERATIONS](docs/engineering/OPERATIONS.md) · [OBSERVABILITY](docs/engineering/OBSERVABILITY.md) · [ROLLBACK](docs/engineering/ROLLBACK.md) |
+| Data | [DATA-DICTIONARY](docs/engineering/DATA-DICTIONARY.md) · [KNOWLEDGE-BASE](docs/product/KNOWLEDGE-BASE.md) · [VERIFICATION](docs/engineering/VERIFICATION.md) |
 | Security and privacy | [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) · [SOURCES](SOURCES.md) |
 
 ## Disclaimer and licence

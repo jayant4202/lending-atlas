@@ -3,7 +3,7 @@
 // this maker rewrites the retrieved evidence into a fluent answer, and the checker then verifies
 // every claim against the cited chunk (content-word support + every number must appear in the source).
 //
-// Token and cost controls (docs/SECURITY.md → "Spend controls"):
+// Token and cost controls (SECURITY.md → "Spend controls"):
 //   - only the reranked top chunks are sent, truncated to MAX_CONTEXT_CHARS
 //   - MAX_OUTPUT_TOKENS caps the reply; effort "low" keeps thinking short for a grounded rewrite
 //   - a frozen system prompt (cacheable prefix); the visitor's question and the evidence go last

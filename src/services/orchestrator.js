@@ -84,11 +84,11 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q }) {
     if (draftMode === "generative") mode = "generative";
 
     const retrievedIdx = candidates.map((c) => c.idx);
-    let review = await bus.call("verifier", "check", { sub, bullets: draft.bullets, retrievedIdx, role, mode: draftMode, minClaimSupport: cfg.minClaimSupport });
+    let review = await bus.call("verifier", "check", { sub, bullets: draft.bullets, retrievedIdx, role, mode: draftMode, minClaimSupport: cfg.minClaimSupport, minEvidence: cfg.citeMinEvidence });
     for (let i = 0; i < cfg.checkerMaxRevisions && review.verdict === "revise"; i++) {
       const exclude = new Set(review.rejected.filter((r) => r.lineIdx >= 0).map((r) => `${r.chunkIdx}:${r.lineIdx}`));
       const redraft = await bus.call("composer", "compose", { sub, ranked: usable, maxBullets: cfg.maxBullets, exclude });
-      const again = await bus.call("verifier", "check", { sub, bullets: redraft.bullets, retrievedIdx, role, mode: "extractive" });
+      const again = await bus.call("verifier", "check", { sub, bullets: redraft.bullets, retrievedIdx, role, mode: "extractive", minEvidence: cfg.citeMinEvidence });
       if (again.approved.length >= review.approved.length) { review = again; draftMode = "extractive"; }
       else break;
     }

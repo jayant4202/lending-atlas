@@ -1,7 +1,7 @@
 // Cloudflare Worker config for Lending Atlas.
 // Hosting contract: portfolio docs/PROTOTYPES.md → served at https://lending-atlas.apps.jayantgoswami.com
 // Secrets (never in this file; set with `npx wrangler secret put <NAME>`): VISITOR_HASH_KEY, PII_KEYRING,
-// and only when enabled later: ANTHROPIC_API_KEY, TURNSTILE_SECRET, INTERNAL_ROLE_TOKEN. See docs/SETUP.md.
+// and only when enabled later: ANTHROPIC_API_KEY, TURNSTILE_SECRET, INTERNAL_ROLE_TOKEN. See docs/engineering/SETUP.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lending-atlas",
@@ -13,21 +13,21 @@
   "build": { "command": "node scripts/build-kb.mjs && node scripts/eval.mjs", "watch_dir": ["kb", "eval", "scripts"] },
   // Static UI. The Worker runs first so every response, including assets, gets security headers and a trace id.
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
-  // Workers Logs + traces: every request sampled and kept (docs/OBSERVABILITY.md). Application logs redact PII.
+  // Workers Logs + traces: every request sampled and kept (docs/engineering/OBSERVABILITY.md). Application logs redact PII.
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
     "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true },
     "traces": { "enabled": true, "head_sampling_rate": 1, "persist": true }
   },
-  // Production database (created 2026-12-15). The id is not a secret. To recreate: `npx wrangler d1 create lending-atlas` (docs/SETUP.md step 2).
+  // Production database (created 2026-12-15). The id is not a secret. To recreate: `npx wrangler d1 create lending-atlas` (docs/engineering/SETUP.md step 2).
   "d1_databases": [
     { "binding": "DB", "database_name": "lending-atlas", "database_id": "b44c6f15-b6a3-4bac-9c5c-2c2b512d634d", "migrations_dir": "migrations" }
   ],
   // Daily retention purge.
   "triggers": { "crons": ["23 3 * * *"] },
   "routes": [{ "pattern": "lending-atlas.apps.jayantgoswami.com", "custom_domain": true }],
-  // Every tunable is read in src/config.js and documented in docs/SETUP.md. Values here are production values.
+  // Every tunable is read in src/config.js and documented in docs/engineering/SETUP.md. Values here are production values.
   "vars": {
     "APP_NAME": "Lending Atlas",
     "ENVIRONMENT": "production",
@@ -35,13 +35,14 @@
     "QUOTA_ENABLED": "true",
     "SESSIONS_PER_WINDOW": "1",
     "QUOTA_WINDOW_DAYS": "7",
-    "QUESTIONS_PER_SESSION": "10",
+    "QUESTIONS_PER_SESSION": "1",
     "SESSION_MINUTES": "30",
     "QUESTIONS_PER_DAY_GLOBAL": "5000",
     "API_REQUESTS_PER_VISITOR_PER_MINUTE": "60",
     "REQUIRE_TURNSTILE": "false",
     "TURNSTILE_SITE_KEY": "",
     "MAX_QUERY_CHARS": "400",
+    "CITE_MIN_EVIDENCE": "sourced",
     "GENERATION_ENABLED": "false",
     "MODEL_MAKER": "claude-opus-5-5",
     "MAX_OUTPUT_TOKENS": "800",

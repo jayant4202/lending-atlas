@@ -1,6 +1,6 @@
 # Test evidence
 
-Each engineering claim, the test that proves it, and the latest result. Full catalogue and per-release results: [TESTING.md](../TESTING.md).
+Each engineering claim, the test that proves it, and the latest result. Full catalogue and per-release results: [TESTING.md](TESTING.md).
 
 | Claim | Proven by | v1.0.0 |
 |---|---|---|
@@ -10,7 +10,7 @@ Each engineering claim, the test that proves it, and the latest result. Full cat
 | Restricted documents never leak to the public role | `agents.test.mjs` › RBAC pre-filter; `gateway.test.mjs` › kb lists only public docs, internal role only with token; eval leaks; e2e Sources; smoke | Pass; leaks 0 |
 | Retrieval finds the right source | Golden set recall@4 and MRR | 1.0 / 0.925 |
 | Evidence labels are enforced in code | `ingest.test.mjs`; build validation | Pass |
-| Weekly pass: once per 7 days, 10 questions, 30 minutes, cookie and IP | `data.test.mjs` › quota; `gateway.test.mjs` › weekly pass; e2e weekly-limit message | Pass |
+| Weekly pass: once per 7 days, 1 question by default (10 when configured), 30 minutes, cookie and IP | `data.test.mjs` › quota; `gateway.test.mjs` › weekly pass; e2e weekly-limit message | Pass |
 | Fail closed when limits can't be checked | `gateway.test.mjs` › 503 when DB down; production without key; `data.test.mjs` › fail-closed | Pass |
 | Retries aren't charged twice | `gateway.test.mjs` › Idempotency-Key replay; e2e retry reuses the key | Pass |
 | PII is masked and stored questions are encrypted | `lib.test.mjs` › pii masking, AES-GCM round trip and tamper detection; `gateway.test.mjs` › logs masked question | Pass |

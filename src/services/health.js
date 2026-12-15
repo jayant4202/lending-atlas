@@ -37,7 +37,7 @@ export async function runHealth({ kb, cfg, repo, env, build, evalResult, makeBus
   if (repo.available) db = await timed(() => repo.ping());
   add("database", "Database (D1)", db.ok ? (db.ms > 1500 ? "degraded" : "operational") : "down", db.ms ?? 0, db.ok ? "Read check passed" : db.error);
   const quotaStatus = !cfg.quotaEnabled ? "operational" : !db.ok ? "down" : cfg.hasVisitorKey || cfg.environment !== "production" ? "operational" : "down";
-  add("quota", "Usage limits", quotaStatus, db.ms ?? 0, !db.ok ? "Questions are paused while limits can't be checked (fails closed)" : !cfg.hasVisitorKey && cfg.environment === "production" ? "VISITOR_HASH_KEY is not set, so questions are paused (fails closed)" : `${cfg.questionsPerSession} questions per ${cfg.sessionMinutes}-minute session, ${cfg.sessionsPerWindow} per ${cfg.quotaWindowDays} days`);
+  add("quota", "Usage limits", quotaStatus, db.ms ?? 0, !db.ok ? "Questions are paused while limits can't be checked (fails closed)" : !cfg.hasVisitorKey && cfg.environment === "production" ? "VISITOR_HASH_KEY is not set, so questions are paused (fails closed)" : `${cfg.questionsPerSession} question${cfg.questionsPerSession === 1 ? "" : "s"} per visitor every ${cfg.quotaWindowDays} days`);
   add("feedback", "Feedback and analytics", db.ok ? "operational" : "degraded", db.ms ?? 0, db.ok ? "Logging and metrics available" : "Answers still work; feedback and metrics are paused");
   const genOn = cfg.generationEnabled && cfg.hasAnthropicKey;
   add("generation", "Live AI generation", genOn ? "operational" : "disabled", 0, genOn ? `Model ${cfg.model}` : "Off by design: answers are assembled from verified sources, with no model call");

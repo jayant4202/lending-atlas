@@ -1,7 +1,7 @@
 {
   "name": "Lending Atlas",
   "short_name": "Lending Atlas",
-  "description": "Cited answers on Indian lending and payments rules",
+  "description": "AI assistant for teams building lending and payments products",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d1017",

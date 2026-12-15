@@ -1,7 +1,9 @@
 // Dependency-free SVG charts for the dashboard: horizontal bar (categories), line (time series),
 // stacked bar (two series over time) and table. Built with DOM APIs only (no innerHTML), with
 // hover/focus tooltips, a single y-axis, recessive gridlines, direct value labels on bars and a
-// table view for every chart (accessibility + print). Colours come from CSS series tokens in a fixed order.
+// table view for every chart (accessibility + print). Colours come from CSS series tokens in a fixed
+// order: each category in a bar chart takes the next slot (c1…c7) and anything past the seventh folds
+// into a neutral "other" colour, so a hue is never generated or cycled. Every bar carries its value label.
 
 const NS = "http://www.w3.org/2000/svg";
 const tick = (label) => (/^\d{4}-\d{2}-\d{2}$/.test(String(label)) ? String(label).slice(5) : String(label).slice(0, 10));
@@ -21,6 +23,11 @@ const el = (tag, props = {}, ...kids) => {
   for (const k of kids) if (k != null) n.append(k);
   return n;
 };
+
+const SLOTS = 7;
+const slot = (i) => (i < SLOTS ? `c${i + 1}` : "c-other");
+const SERIES_NAME = { answered: "Answered", no_answer: "Not covered" };
+const nice = (s) => SERIES_NAME[s] || String(s).replace(/_/g, " ");
 
 const fmt = (v, unit) => {
   if (v == null || Number.isNaN(v)) return "–";
@@ -79,7 +86,7 @@ function barChart(box, ds) {
     const label = r.label.length > 24 ? `${r.label.slice(0, 23)}…` : r.label;
     svgEl("text", { x: labelW - 8, y: y + rowH / 2 + 4, "text-anchor": "end", class: "lbl" }, svg).textContent = label;
     const w = Math.max(2, (r.value / max) * plotW);
-    const bar = svgEl("rect", { x: labelW, y: y + gap, width: w, height: rowH - gap * 2 - 4, rx: 4, class: "bar" }, svg);
+    const bar = svgEl("rect", { x: labelW, y: y + gap, width: w, height: rowH - gap * 2 - 4, rx: 4, class: slot(i) }, svg);
     bindHover(bar, tip, `${r.label}: ${fmt(r.value, ds.unit)}`);
     svgEl("text", { x: labelW + w + 6, y: y + rowH / 2 + 3, class: "val" }, svg).textContent = fmt(r.value, ds.unit);
   });
@@ -102,7 +109,13 @@ function lineChart(box, ds) {
   }
   const step = Math.max(1, Math.ceil(rows.length / 6));
   rows.forEach((r, i) => { if (i % step === 0 || i === rows.length - 1) svgEl("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, axis).textContent = tick(r.label); });
-  svgEl("path", { d: rows.map((r, i) => `${i ? "L" : "M"}${x(i)},${y(values[i])}`).join(""), class: "line" }, svg);
+  const gid = `area-${Math.random().toString(36).slice(2, 8)}`;
+  const grad = svgEl("linearGradient", { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, svgEl("defs", {}, svg));
+  svgEl("stop", { offset: 0, class: "ag-a" }, grad);
+  svgEl("stop", { offset: 1, class: "ag-b" }, grad);
+  const line = rows.map((r, i) => `${i ? "L" : "M"}${x(i)},${y(values[i])}`).join("");
+  svgEl("path", { d: `${line}L${x(rows.length - 1)},${y(0)}L${x(0)},${y(0)}Z`, fill: `url(#${gid})` }, svg);
+  svgEl("path", { d: line, class: "line" }, svg);
   const tip = tooltip(box);
   rows.forEach((r, i) => {
     const dot = svgEl("circle", { cx: x(i), cy: y(values[i]), r: 4, class: "dot" }, svg);
@@ -139,8 +152,8 @@ function stackedChart(box, ds) {
       const v = Number(r.values[s]) || 0;
       if (!v) return;
       const top = y(acc + v), bottom = y(acc);
-      const rect = svgEl("rect", { x: cx - bw / 2, y: top + (acc ? 0 : 0), width: bw, height: Math.max(1, bottom - top - 2), rx: si === series.length - 1 ? 3 : 0, class: `s${si + 1}` }, svg);
-      bindHover(rect, tip, `${r.label} · ${s.replace("_", " ")}: ${fmt(v)}`);
+      const rect = svgEl("rect", { x: cx - bw / 2, y: top + (acc ? 0 : 0), width: bw, height: Math.max(1, bottom - top - 2), rx: si === series.length - 1 ? 3 : 0, class: slot(si) }, svg);
+      bindHover(rect, tip, `${r.label} · ${nice(s)}: ${fmt(v)}`);
       acc += v;
     });
     if (i % step === 0 || i === rows.length - 1) svgEl("text", { x: cx, y: H - 8, "text-anchor": "middle" }, axis).textContent = tick(r.label);
@@ -152,7 +165,7 @@ export function tableFor(ds) {
   const t = el("table", { class: "data-table" });
   const head = el("tr");
   head.append(el("th", { text: ds.kind === "category" ? "Category" : "Date" }));
-  if (ds.kind === "stacked") for (const s of ds.series) head.append(el("th", { class: "num", text: s.replace("_", " ") }));
+  if (ds.kind === "stacked") for (const s of ds.series) head.append(el("th", { class: "num", text: nice(s) }));
   else head.append(el("th", { class: "num", text: ds.unit || "Value" }));
   t.append(el("thead", {}, head));
   const body = el("tbody");
@@ -167,9 +180,9 @@ export function tableFor(ds) {
 }
 
 /** Renders a dataset into a card element. type: "bar" | "line" | "table" | undefined (auto). */
-export function renderChart(ds, { type, title, onRemove } = {}) {
+export function renderChart(ds, { type, title, caption, onRemove } = {}) {
   const card = el("figure", { class: "chart" });
-  card.append(el("h3", { text: title || ds.label }), el("div", { class: "c-group", text: `${ds.group} · ${ds.unit}` }));
+  card.append(el("h3", { text: title || ds.label }), el("figcaption", { class: "c-caption", text: caption || `${ds.group} · ${ds.unit}` }));
   if (onRemove) {
     const rm = el("button", { type: "button", class: "remove", "aria-label": `Remove chart ${title || ds.label}`, text: "Remove" });
     rm.addEventListener("click", onRemove);
@@ -193,7 +206,7 @@ export function renderChart(ds, { type, title, onRemove } = {}) {
   box.prepend(chart);
   if (ds.kind === "stacked") {
     const legend = el("div", { class: "legend" });
-    ds.series.forEach((s, i) => legend.append(el("span", {}, el("i", { class: `s${i + 1}` }), s.replace("_", " "))));
+    ds.series.forEach((s, i) => legend.append(el("span", {}, el("i", { class: slot(i) }), nice(s))));
     card.append(legend);
   }
   const details = el("details", {}, el("summary", { text: "Show as table" }), tableFor(ds));

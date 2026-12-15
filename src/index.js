@@ -109,7 +109,7 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
 
     case "config":
       if (!allow("GET")) break;
-      return json(publicConfig(cfg, KB), 200, { "cache-control": "public, max-age=60" });
+      return json(publicConfig(cfg, KB, BUILD.version), 200, { "cache-control": "public, max-age=60" });
 
     case "kb": {
       if (!allow("GET")) break;

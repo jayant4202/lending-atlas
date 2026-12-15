@@ -1,6 +1,47 @@
 # Changelog
 
-All notable changes to Lending Atlas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Detailed per-release notes, including rollback, are in [docs/VERSION-HISTORY.md](docs/VERSION-HISTORY.md).
+All notable changes to Lending Atlas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Detailed per-release notes, including rollback, are in [docs/engineering/VERSION-HISTORY.md](docs/engineering/VERSION-HISTORY.md).
+
+## [1.1.0] - 2026-12-16
+
+Redesign and owner feedback on 1.0. Live generation stays off.
+
+### Added
+- **Home** shows the assistant plus a dashboard glance (4 KPIs, 2 charts). **Ask** shows only the assistant.
+- **How it works:** the seven-stage answer workflow, selectable, with a "Play the flow" walkthrough.
+- **How to use** is now a five-step interactive guide; "Try this question" fills the box without spending the visitor's question.
+- **Theme menu** (Dark, Light, System), as on the portfolio, and an **animated payments, lending and AI background** on every page (paused for reduced motion and hidden tabs).
+- **Footer pages**, each in the same tab: About, Disclaimer, Privacy, Licence, Version history.
+- `CITE_MIN_EVIDENCE` (checker) and `KB_MIN_EVIDENCE` (build): only verified text from public documents can be cited.
+
+### Changed
+- **New brand and layout:** teal and indigo on navy, leaner header; clicking "Lending Atlas" goes Home.
+- **Status** is a matrix: services (grouped Platform, Answering, Visitor features) on the left, status and key metrics on the right, with summary cards.
+- **Dashboard charts** are multi-coloured (validated colourblind-safe palette, light and dark), with plain-language captions, value labels and area fills; "not in KB" reads "Not in verified sources".
+- **Sources** cards open the publication on rbi.org.in; the counts line and evidence legend are gone.
+- **One free question per visitor per week** (`QUESTIONS_PER_SESSION` default 1, was 10).
+- Tagline: "AI assistant for teams building lending and payments products". "Information only, not advice…" lines replaced by the Disclaimer page; no portfolio link in any footer; version/commit/KB line removed (Version history page instead).
+- **Knowledge base:** 12 documents, 63 chunks (was 22 / 114). Ten unverified documents are excluded until verified (ISSUES #9). Golden cases g15 and g16 now expect "not covered".
+- **Docs:** split into `docs/product/` (roadmap, knowledge base, decisions, PRDs…) and `docs/engineering/` (architecture, setup, testing, rollback, issues, data dictionary…). All links updated.
+
+### Removed
+- The About tab (now footer pages) and evidence badges on answers (everything cited is verified).
+
+### Fixed
+- Mic didn't stop when clicked again.
+- A click on Ask before the script loaded did a native form submit (page reload; question could reach the URL).
+- With one question, "questions used" showed 0; How to use showed default limits before config loaded.
+- Build commit accepted only as a hex SHA.
+- Accessibility: light-mode status contrast, source-card names, focusable status matrix.
+
+[1.1.0]: https://github.com/jayant4202/lending-atlas/releases/tag/v1.1.0
+
+## [1.0.1] - 2026-12-15
+
+### Fixed
+- First deploy failed because `wrangler.jsonc` had a placeholder D1 `database_id` (ISSUES.md → Incidents).
+
+[1.0.1]: https://github.com/jayant4202/lending-atlas/releases/tag/v1.0.1
 
 ## [1.0.0] - 2026-12-15
 

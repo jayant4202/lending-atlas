@@ -57,7 +57,7 @@ Please **don't open a public issue**. Use GitHub's private vulnerability reporti
 | `INTERNAL_ROLE_TOKEN` | Grants the `internal` role (restricted documents) to callers sending `x-role-token`; compared in constant time, minimum 32 characters | No. Leave unset in production |
 | `ANTHROPIC_API_KEY` | Live generation | Only if `GENERATION_ENABLED=true` (off) |
 
-Set them yourself with `npx wrangler secret put <NAME>` (commands in [docs/SETUP.md](docs/SETUP.md#secrets)). Never paste them into chat, issues, `wrangler.jsonc` or the dashboard's plain-text variables. Rotation: [docs/OPERATIONS.md](docs/OPERATIONS.md#rotating-secrets).
+Set them yourself with `npx wrangler secret put <NAME>` (commands in [docs/engineering/SETUP.md](docs/engineering/SETUP.md#secrets)). Never paste them into chat, issues, `wrangler.jsonc` or the dashboard's plain-text variables. Rotation: [docs/engineering/OPERATIONS.md](docs/engineering/OPERATIONS.md#rotating-secrets).
 
 ## Spend controls (live generation)
 
@@ -70,7 +70,7 @@ Live generation is **off** in v1.0.0, so the service makes no paid calls. Answer
 | Input cap: evidence sent to the model | 6,000 chars | `MAX_CONTEXT_CHARS` |
 | Output cap per call | 800 tokens | `MAX_OUTPUT_TOKENS` |
 | Model calls per question | at most one per sub-question (≤ 3); revisions use the free extractive maker | `MAX_SUB_QUESTIONS` |
-| Per visitor | 10 questions per week | `QUESTIONS_PER_SESSION`, `SESSIONS_PER_WINDOW`, `QUOTA_WINDOW_DAYS` |
+| Per visitor | 1 question per week (since 1.1.0) | `QUESTIONS_PER_SESSION`, `SESSIONS_PER_WINDOW`, `QUOTA_WINDOW_DAYS` |
 | Site-wide generated answers per day (beyond it: extractive answers, still free) | 50 | `GENERATIONS_PER_DAY_GLOBAL` |
 | Site-wide questions per day | 5,000 | `QUESTIONS_PER_DAY_GLOBAL` |
 | Bot protection on the first question | off until a site key is set | `REQUIRE_TURNSTILE`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` |
@@ -86,7 +86,7 @@ Live generation is **off** in v1.0.0, so the service makes no paid calls. Answer
 | **Worst-case day at defaults** (50 generated questions × $0.075) | | | **about $3.75** |
 | Plus a refusal fallback re-run on another model (rare, billed) | | | up to about $4 a day |
 
-Before enabling generation: set a **hard monthly spend limit in the Anthropic Console** (for example $25), turn on Turnstile, and measure real cost per run on a staging deployment. Live generation has only been tested with a mocked client; that is a launch risk until a live run is recorded in [docs/TESTING.md](docs/TESTING.md).
+Before enabling generation: set a **hard monthly spend limit in the Anthropic Console** (for example $25), turn on Turnstile, and measure real cost per run on a staging deployment. Live generation has only been tested with a mocked client; that is a launch risk until a live run is recorded in [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
 ## Hardening the owner should do in Cloudflare
 

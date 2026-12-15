@@ -18,5 +18,8 @@ export function watchConsole(page) {
 
 /** Each test gets its own visitor (distinct IP pseudonym would need a proxy, so use a fresh cookie jar + header). */
 export async function freshVisitor(page, testInfo) {
+  // Every navigation waits until the app has booted (config loaded, handlers attached), so a test never types into the page before a real visitor could.
+  const goto = page.goto.bind(page);
+  page.goto = async (...args) => { const res = await goto(...args); await page.waitForFunction(() => document.documentElement.dataset.ready === "1"); return res; };
   await page.context().setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${testInfo.workerIndex}.${(testInfo.repeatEachIndex + testInfo.retry + Math.floor(Math.random() * 250)) % 250}` });
 }

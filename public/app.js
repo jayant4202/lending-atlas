@@ -4,6 +4,7 @@
 import { renderChart } from "./charts.js";
 
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -23,8 +24,10 @@ const store = {
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 const when = (iso) => { try { return new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }); } catch { return iso; } };
 const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)}%`);
+const plural = (n, one, many = `${one}s`) => `${n === 1 ? "one" : n} ${n === 1 ? one : many}`;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-let CFG = { maxQueryChars: 400, client: { timeoutMs: 15000 }, examples: [], voice: { enabled: false } };
+let CFG = { appName: "Lending Atlas", maxQueryChars: 400, client: { timeoutMs: 15000 }, examples: [], voice: { enabled: false } };
 
 // ---------- API client: timeouts, error envelope, offline ----------
 class ApiError extends Error {
@@ -70,72 +73,125 @@ function banner(text, bad = false) {
 window.addEventListener("offline", () => banner("You're offline. Questions will work again when your connection returns.", true));
 window.addEventListener("online", () => banner(""));
 
-// ---------- tabs (hash routing, roving tabindex, arrow keys) ----------
-const TABS = ["ask", "dashboard", "sources", "status", "guide", "about"];
+// ---------- background: SMIL keeps running under CSS reduced-motion, so pause it explicitly ----------
+const bgSvg = $("#bg-svg");
+function syncBackground() {
+  if (!bgSvg?.pauseAnimations) return;
+  if (reducedMotion.matches || document.hidden) bgSvg.pauseAnimations(); else bgSvg.unpauseAnimations();
+}
+reducedMotion.addEventListener?.("change", syncBackground);
+document.addEventListener("visibilitychange", syncBackground);
+
+// ---------- routing: tabs + footer pages, hash based ----------
+const TABS = ["home", "ask", "dashboard", "sources", "status", "how", "guide"];
+const PAGES = ["about", "disclaimer", "privacy", "licence", "versions"];
+const TITLES = { home: "", ask: "Ask", dashboard: "Dashboard", sources: "Sources", status: "Status", how: "How it works", guide: "How to use", about: "About", disclaimer: "Disclaimer", privacy: "Privacy", licence: "Licence", versions: "Version history" };
 const loaded = new Set();
-function showTab(name, focus = false) {
-  if (!TABS.includes(name)) name = "ask";
+let current = null;
+
+function route(name, { focus = false, scroll = true } = {}) {
+  if (!TABS.includes(name) && !PAGES.includes(name)) name = "home";
+  const prev = current;
+  current = name;
   for (const t of TABS) {
-    const tab = $(`#tab-${t}`);
     const on = t === name;
+    const tab = $(`#tab-${t}`);
     tab.setAttribute("aria-selected", String(on));
-    tab.tabIndex = on ? 0 : -1;
+    tab.tabIndex = on || (PAGES.includes(name) && t === "home") ? 0 : -1;
     $(`#panel-${t}`).hidden = !on;
     if (on && focus) tab.focus();
   }
+  for (const p of PAGES) $(`#page-${p}`).hidden = p !== name;
+  for (const a of $$(".foot a[data-route]")) { if (a.dataset.route === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  // The assistant is one DOM node shared by Home and Ask, so a question and its answer follow you.
+  if (name === "home" || name === "ask") $(`#slot-${name}`).append($("#assistant"));
+  document.title = TITLES[name] ? `${TITLES[name]} · ${CFG.appName}` : `${CFG.appName}: ${CFG.tagline || "AI assistant for lending and payments teams"}`;
   if (location.hash.slice(1) !== name) history.replaceState(null, "", `#${name}`);
-  if (!loaded.has(name)) { loaded.add(name); ({ dashboard: loadDashboard, sources: loadSources, status: loadStatus })[name]?.(); }
+  if (scroll && prev && prev !== name) window.scrollTo(0, 0);
+  if (name === "ask" && prev && prev !== "ask" && !$("#q").disabled) $("#q").focus({ preventScroll: true });
+  if (!loaded.has(name)) {
+    loaded.add(name);
+    ({ home: loadGlance, dashboard: loadDashboard, sources: loadSources, status: loadStatus, how: setupHow, guide: setupGuide })[name]?.();
+  }
 }
-$(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+$(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) route(b.dataset.tab); });
 $(".tabs").addEventListener("keydown", (e) => {
   const i = TABS.indexOf(document.activeElement?.dataset?.tab);
   if (i < 0) return;
   const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
-  if (next >= 0) { e.preventDefault(); showTab(TABS[next], true); }
+  if (next >= 0) { e.preventDefault(); route(TABS[next], { focus: true }); }
 });
-document.addEventListener("click", (e) => { const a = e.target.closest("[data-tab-link]"); if (a) { e.preventDefault(); showTab(a.dataset.tabLink); window.scrollTo(0, 0); } });
-window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-route]");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  route(a.dataset.route);
+  if (PAGES.includes(a.dataset.route)) $(`#page-${a.dataset.route} h1`)?.focus?.();
+});
+window.addEventListener("hashchange", () => route(location.hash.slice(1)));
+for (const p of PAGES) $(`#page-${p} h1`)?.setAttribute("tabindex", "-1");
 
-// ---------- theme ----------
-const THEMES = ["system", "light", "dark"];
+// ---------- theme menu (Dark / Light / System, saved in this browser) ----------
+const THEME_ICON = { dark: "☾", light: "☀", system: "◐" };
+const themeBtn = $("#theme-toggle"), themeMenu = $("#theme-menu");
 function applyTheme(t) {
+  if (!THEME_ICON[t]) t = "system";
   document.documentElement.setAttribute("data-theme", t);
-  const btn = $("#theme-toggle");
-  btn.textContent = `Theme: ${t}`;
-  btn.setAttribute("aria-label", `Colour theme: ${t}. Activate to change.`);
+  $("#theme-icon").textContent = THEME_ICON[t];
+  themeBtn.setAttribute("aria-label", `Change theme (current: ${t[0].toUpperCase()}${t.slice(1)})`);
+  for (const b of $$("[data-theme-option]", themeMenu)) b.setAttribute("aria-checked", String(b.dataset.themeOption === t));
 }
-$("#theme-toggle").addEventListener("click", () => {
-  const cur = document.documentElement.getAttribute("data-theme") || "system";
-  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
-  try { localStorage.setItem("la-theme", next); } catch { /* ignore */ }
-  applyTheme(next);
+function openThemeMenu(open) {
+  themeMenu.hidden = !open;
+  themeBtn.setAttribute("aria-expanded", String(open));
+  if (open) ($("[aria-checked='true']", themeMenu) || $("button", themeMenu)).focus();
+}
+themeBtn.addEventListener("click", () => openThemeMenu(themeMenu.hidden));
+themeMenu.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-theme-option]");
+  if (!b) return;
+  try { localStorage.setItem("la-theme", b.dataset.themeOption); } catch { /* ignore */ }
+  applyTheme(b.dataset.themeOption);
+  openThemeMenu(false);
+  themeBtn.focus();
 });
+themeMenu.addEventListener("keydown", (e) => {
+  const items = $$("button", themeMenu);
+  const i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus(); }
+  else if (e.key === "Escape") { openThemeMenu(false); themeBtn.focus(); }
+  else if (e.key === "Tab") openThemeMenu(false);
+});
+document.addEventListener("click", (e) => { if (!themeMenu.hidden && !e.target.closest("#theme-picker")) openThemeMenu(false); });
 
 // ---------- config + quota ----------
 async function loadConfig() {
   try {
     const { data } = await api("/api/config");
-    CFG = data;
-  } catch (e) {
+    CFG = { ...CFG, ...data };
+  } catch {
     banner("Lending Atlas is having trouble starting. Some features may be unavailable; please refresh in a minute.", true);
     return;
   }
-  document.title = `${CFG.appName}: ${CFG.tagline}`;
   $("#app-name").textContent = CFG.appName;
-  $("#app-tagline").textContent = CFG.tagline;
+  route(current, { scroll: false }); // refresh the title with the configured name
   $("#q").maxLength = CFG.maxQueryChars;
-  $("#q-count").textContent = `0 / ${CFG.maxQueryChars}`;
+  updateCount();
   if (CFG.links?.repo) $("#repo-link").href = CFG.links.repo;
-  if (CFG.links?.portfolio) $("#portfolio-link").href = CFG.links.portfolio;
-  const u = CFG.usage;
-  if (u?.enabled) {
-    $("#guide-limits").textContent = `To keep the demo available for everyone, each visitor gets ${u.sessionsPerWindow === 1 ? "one session" : `${u.sessionsPerWindow} sessions`} every ${u.windowDays} days. A session starts with your first question and lasts ${u.sessionMinutes} minutes or ${u.questionsPerSession} questions, whichever comes first. Browsing the dashboard, sources, status and this guide is always free.`;
-  }
+  if (CFG.version) $("#version-current").textContent = `You're using version ${CFG.version}. The latest release is listed first.`;
   const ex = $("#examples");
-  ex.replaceChildren(el("span", { class: "sr", text: "Examples:" }), ...CFG.examples.map((q) => el("button", { type: "button", text: q, onclick: () => { $("#q").value = q; updateCount(); $("#q").focus(); } })));
+  ex.replaceChildren(el("span", { class: "sr", text: "Examples:" }), ...CFG.examples.map((q) => el("button", { type: "button", text: q, onclick: () => fillQuestion(q) })));
   setupVoice();
   if (CFG.turnstileSiteKey) setupTurnstile();
-  if (CFG.environment && CFG.environment !== "production") $("#build-info").textContent = `Environment: ${CFG.environment}`;
+  if (loaded.has("guide")) $("#guide-limits").textContent = `Five steps, about a minute. ${limitsText()}`;
+  // A fixed corner chip, not the banner: inserting a banner here would shift the whole page (CLS).
+  if (CFG.environment && CFG.environment !== "production") document.body.append(el("div", { class: "env-chip", role: "note", text: `Test environment: ${CFG.environment}` }));
+}
+
+function limitsText(u = CFG.usage) {
+  if (!u?.enabled) return "Ask as many questions as you like.";
+  const total = u.questionsPerSession * (u.sessionsPerWindow || 1);
+  return `To keep the demo free for everyone, each visitor can ask ${plural(total, "question")} every ${u.windowDays} days. Browsing the dashboard, sources, status and guides is always free.`;
 }
 
 let quotaState = null;
@@ -143,11 +199,12 @@ function renderQuota(q) {
   quotaState = q;
   const box = $("#quota");
   if (!q || !q.enabled) { box.replaceChildren(); return; }
+  const one = q.questionsPerSession === 1;
   let text, cls = "pill";
-  if (q.state === "in_session") text = `${q.questionsLeft} of ${q.questionsPerSession} questions left · session ends ${new Date(q.sessionEndsAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
-  else if (q.state === "available") text = `Your weekly session is ready: ${q.questionsPerSession} questions once you start`;
-  else if (q.state === "used") { text = `Weekly session used · next session ${when(q.nextSessionAt)}`; cls += " used"; }
-  else text = "Usage limits are being checked…";
+  if (q.state === "in_session") text = one ? "Your free question is ready" : `${q.questionsLeft} of ${q.questionsPerSession} questions left · ends ${new Date(q.sessionEndsAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+  else if (q.state === "available") text = one ? "Your free question this week is ready" : `${q.questionsPerSession} free questions this week`;
+  else if (q.state === "used") { text = `You've used this week's free ${one ? "question" : "questions"} · next from ${when(q.nextSessionAt)}`; cls += " used"; }
+  else text = "Checking your free question…";
   box.replaceChildren(el("span", { class: cls, text }));
   const blocked = q.state === "used";
   $("#ask-btn").disabled = blocked;
@@ -158,40 +215,44 @@ async function loadQuota() {
 }
 
 // ---------- voice input (Web Speech API, browser-native) ----------
+// A second press stops listening at once: the UI resets immediately and abort() discards the
+// session, because some browsers (Safari) never fire onend after stop().
 let recog = null;
+const mic = $("#mic");
+function micReset(message) {
+  const r = recog;
+  recog = null;
+  if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch { /* already stopped */ } }
+  mic.setAttribute("aria-pressed", "false");
+  mic.setAttribute("aria-label", "Ask by voice");
+  if (message !== undefined) $("#voice-status").textContent = message;
+}
 function setupVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const mic = $("#mic");
   if (!CFG.voice?.enabled || !SR) { mic.hidden = true; return; }
   mic.hidden = false;
   mic.addEventListener("click", () => {
-    if (recog) { recog.stop(); return; }
-    recog = new SR();
-    recog.lang = CFG.voice.lang || "en-IN";
-    recog.interimResults = true;
-    recog.maxAlternatives = 1;
+    if (recog) { micReset($("#q").value ? "Stopped. Check the text, then press Ask." : ""); return; }
+    const r = new SR();
+    recog = r;
+    r.lang = CFG.voice.lang || "en-IN";
+    r.interimResults = true;
+    r.maxAlternatives = 1;
     const base = $("#q").value ? `${$("#q").value.trim()} ` : "";
     mic.setAttribute("aria-pressed", "true");
     mic.setAttribute("aria-label", "Stop listening");
-    $("#voice-status").textContent = "Listening… speak your question.";
-    recog.onresult = (e) => {
+    $("#voice-status").textContent = "Listening… speak your question. Press the microphone again to stop.";
+    r.onresult = (e) => {
       let text = "";
-      for (const r of e.results) text += r[0].transcript;
+      for (const res of e.results) text += res[0].transcript;
       $("#q").value = (base + text).slice(0, CFG.maxQueryChars);
       updateCount();
     };
-    recog.onerror = (e) => {
-      $("#voice-status").textContent = e.error === "not-allowed" || e.error === "service-not-allowed"
-        ? "Microphone access was blocked. Allow it in your browser settings, or type instead."
-        : e.error === "no-speech" ? "Didn't catch that. Try again, or type your question." : "Voice input isn't available right now. Please type your question.";
-    };
-    recog.onend = () => {
-      recog = null;
-      mic.setAttribute("aria-pressed", "false");
-      mic.setAttribute("aria-label", "Ask by voice");
-      if ($("#voice-status").textContent.startsWith("Listening")) $("#voice-status").textContent = $("#q").value ? "Got it. Check the text, then press Ask." : "";
-    };
-    try { recog.start(); } catch { recog = null; }
+    r.onerror = (e) => micReset(e.error === "not-allowed" || e.error === "service-not-allowed"
+      ? "Microphone access was blocked. Allow it in your browser settings, or type instead."
+      : e.error === "no-speech" ? "Didn't catch that. Try again, or type your question." : e.error === "aborted" ? "" : "Voice input isn't available right now. Please type your question.");
+    r.onend = () => { if (recog === r) micReset($("#q").value ? "Got it. Check the text, then press Ask." : ""); };
+    try { r.start(); } catch { micReset("Voice input isn't available right now. Please type your question."); }
   });
 }
 
@@ -207,15 +268,17 @@ function setupTurnstile() {
 // ---------- ask ----------
 const qEl = $("#q");
 function updateCount() { $("#q-count").textContent = `${qEl.value.length} / ${CFG.maxQueryChars}`; }
+function fillQuestion(q) { if (qEl.disabled) return; qEl.value = q.slice(0, CFG.maxQueryChars); updateCount(); qEl.focus(); }
 qEl.addEventListener("input", updateCount);
 qEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#ask-form").requestSubmit(); } });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); showTab("ask"); qEl.focus(); }
+  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); route("ask"); qEl.focus(); }
   if (e.key === "Escape") hidePopover();
 });
 
 let inFlight = false;
-$("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); const q = qEl.value.trim(); if (q) ask(q, rid()); });
+$("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); if (recog) micReset(""); const q = qEl.value.trim(); if (q) ask(q, rid()); });
+$("#ask-btn").disabled = false; // enabled only once the handler above is attached
 
 async function ask(q, key) {
   if (inFlight) return;
@@ -223,7 +286,7 @@ async function ask(q, key) {
   const btn = $("#ask-btn");
   btn.disabled = true;
   const out = $("#answer");
-  out.replaceChildren(el("div", { class: "loading", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), "Searching the knowledge base and checking the answer…"));
+  out.replaceChildren(el("div", { class: "loading", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), "Searching verified sources and checking the answer…"));
   try {
     const { data } = await api("/api/ask", { method: "POST", body: { q, turnstileToken }, headers: { "idempotency-key": key } });
     out.replaceChildren(renderAnswer(data));
@@ -241,9 +304,9 @@ async function ask(q, key) {
 
 function renderError(err, retry) {
   const card = el("div", { class: "error-card", role: "alert" },
-    el("strong", { text: err.code === "weekly_limit" ? "Weekly limit reached" : err.code === "daily_capacity" ? "Demo capacity reached" : err.status === 0 ? "Connection problem" : err.status >= 500 ? "Service temporarily unavailable" : "Couldn't answer that" }),
+    el("strong", { text: err.code === "weekly_limit" ? "You've used this week's free question" : err.code === "daily_capacity" ? "Demo capacity reached" : err.status === 0 ? "Connection problem" : err.status >= 500 ? "Service temporarily unavailable" : "Couldn't answer that" }),
     el("p", { text: err.message }));
-  if (err.extra?.retryAt) card.append(el("p", { text: `You can ask again from ${when(err.extra.retryAt)}. Meanwhile, the Dashboard, Sources and How to use tabs stay available.` }));
+  if (err.extra?.retryAt) card.append(el("p", { text: `You can ask again from ${when(err.extra.retryAt)}. Meanwhile, the Dashboard, Sources, How it works and How to use tabs stay available.` }));
   if (err.retryable && err.code !== "weekly_limit" && err.code !== "daily_capacity") card.append(el("button", { type: "button", text: "Try again", onclick: retry }));
   if (err.traceId) card.append(el("p", { class: "ref", text: `Reference: ${err.traceId}` }));
   return card;
@@ -253,8 +316,7 @@ function renderAnswer(a) {
   const cites = new Map(a.citations.map((c) => [c.n, c]));
   const card = el("article", { class: `answer${a.status === "no_answer" ? " no-answer" : ""}`, tabindex: "-1", "aria-label": "Answer" });
   const tags = el("div", { class: "answer-tags" });
-  if (a.evidence) tags.append(el("span", { class: `badge ev-${a.evidence}`, title: "Evidence level of the weakest point shown", text: a.evidence }));
-  tags.append(el("span", { class: "badge mode", title: a.mode === "generative" ? "Written by the model from cited sources, then checked" : "Assembled from verbatim source sentences, then checked", text: a.mode === "generative" ? "AI-written, checked" : "from sources, checked" }));
+  tags.append(el("span", { class: "badge mode", title: a.mode === "generative" ? "Written by the model from cited sources, then checked" : "Assembled from the sources' own sentences, then checked", text: a.mode === "generative" ? "AI-written, checked" : "From verified sources" }));
   if (a.cached) tags.append(el("span", { class: "badge mode", text: "cached" }));
   card.append(el("div", { class: "answer-top" }, el("p", { class: "answer-q", text: a.query }), tags));
 
@@ -263,16 +325,15 @@ function renderAnswer(a) {
   for (const s of a.sections) {
     if (multi) card.append(el("h3", { class: "section-q", text: s.question }));
     if (s.status !== "answered") {
-      if (multi) card.append(el("p", { class: "msg", text: s.reason === "low_confidence" ? "Not enough in the knowledge base to answer this part reliably, so it isn't answered." : "This part isn't covered by the knowledge base, so it isn't answered." }));
+      if (multi) card.append(el("p", { class: "msg", text: s.reason === "low_confidence" ? "Not enough in the verified sources to answer this part reliably, so it isn't answered." : "This part isn't covered by the verified sources, so it isn't answered." }));
       continue;
     }
-    const conf = el("span", { class: `badge conf-${s.confidence.label}`, title: `Retrieval confidence ${s.confidence.score}`, text: `${s.confidence.label} confidence` });
+    const conf = el("span", { class: `badge conf-${s.confidence.label}`, title: `How closely the sources match your question (${s.confidence.score})`, text: `${s.confidence.label} match` });
     if (!multi) tags.prepend(conf); else card.lastChild.append(" ", conf);
     const ul = el("ul", { class: "bullets" });
     for (const b of s.bullets) {
-      const li = el("li", { class: b.evidence === "uncertain" ? "uncertain" : null }, b.text);
+      const li = el("li", {}, b.text);
       for (const n of b.cite) li.append(citeChip(cites.get(n)));
-      if (b.evidence === "uncertain") li.append(" ", el("span", { class: "badge ev-uncertain", text: "uncertain" }));
       ul.append(li);
     }
     card.append(ul);
@@ -284,7 +345,7 @@ function renderAnswer(a) {
       el("div", { class: "src-meta", text: `${c.section}${c.paras ? ` · ${c.paras}` : ""} · ${c.docRef || c.issuer} · verified ${c.lastVerified}` }))))));
   }
   if (a.related?.length) {
-    card.append(el("div", { class: "related" }, el("span", { text: a.status === "no_answer" ? "Closest sources: " : "Related: " }),
+    card.append(el("div", { class: "related" }, el("span", { text: a.status === "no_answer" ? "Closest sources:" : "Related:" }),
       ...a.related.map((r) => el("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", class: "chip", text: `${r.short}: ${r.section}` }))));
   }
   const foot = el("div", { class: "answer-foot" }, feedbackWidget(a.traceId));
@@ -299,7 +360,7 @@ function renderAnswer(a) {
 // ---------- citations: hover / focus popover ----------
 function citeChip(c) {
   if (!c) return null;
-  const a = el("a", { class: "cite", href: c.url, target: "_blank", rel: "noopener noreferrer", "aria-label": `Source ${c.n}: ${c.title}, ${c.section}` , text: String(c.n) });
+  const a = el("a", { class: "cite", href: c.url, target: "_blank", rel: "noopener noreferrer", "aria-label": `Source ${c.n}: ${c.title}, ${c.section}`, text: String(c.n) });
   a.addEventListener("mouseenter", () => showPopover(a, c));
   a.addEventListener("focus", () => showPopover(a, c));
   a.addEventListener("mouseleave", hidePopover);
@@ -313,7 +374,7 @@ function showPopover(anchor, c) {
   p.replaceChildren(
     el("div", { class: "p-title", text: c.title }),
     el("div", { class: "p-meta", text: `${c.section}${c.paras ? ` · ${c.paras}` : ""}` }),
-    el("div", { class: "p-meta" }, el("span", { class: `badge ev-${c.evidence}`, text: c.evidence }), ` ${c.issuer} · ${c.docRef || ""} · issued ${c.issued} · verified ${c.lastVerified}${c.status === "superseded" ? " · superseded" : ""}`),
+    el("div", { class: "p-meta", text: `${c.issuer}${c.docRef ? ` · ${c.docRef}` : ""} · issued ${c.issued} · verified ${c.lastVerified}${c.status === "superseded" ? " · superseded" : ""}` }),
     el("div", { class: "p-snippet", text: c.snippet.length > 220 ? `${c.snippet.slice(0, 219)}…` : c.snippet }),
     el("div", { class: "p-url", text: `Opens ${host}` }));
   p.hidden = false;
@@ -351,40 +412,72 @@ function feedbackWidget(traceId) {
   return box;
 }
 
-// ---------- dashboard ----------
-let metrics = null;
+// ---------- dashboard (and the Home glance, which reuses the same metrics) ----------
 const KPI_DEFS = {
-  questions: { label: "Questions asked", get: (m) => m.usage?.questions, fmt: String },
-  visitors: { label: "Visitors (daily pseudonyms)", get: (m) => m.usage?.visitors, fmt: String },
-  answerRate: { label: "Answer rate", get: (m) => m.usage?.answerRate, fmt: pct, sub: "answered or partly answered" },
-  noAnswerRate: { label: "Not in knowledge base", get: (m) => m.usage?.noAnswerRate, fmt: pct, sub: "said “not in KB” instead of guessing" },
-  helpfulRate: { label: "Helpful rating", get: (m) => m.usage?.helpfulRate, fmt: pct, sub: (m) => `${m.usage?.feedbackCount ?? 0} ratings` },
-  p95LatencyMs: { label: "p95 answer latency", get: (m) => m.usage?.p95LatencyMs, fmt: (v) => `${v} ms` },
-  avgLatencyMs: { label: "Average latency", get: (m) => m.usage?.avgLatencyMs, fmt: (v) => `${v} ms` },
-  cacheHitRate: { label: "Cache hit rate", get: (m) => m.usage?.cacheHitRate, fmt: pct },
+  questions: { label: "Questions asked", get: (m) => m.usage?.questions, fmt: String, sub: "in the selected period" },
+  visitors: { label: "Visitors", get: (m) => m.usage?.visitors, fmt: String, sub: "distinct daily pseudonyms" },
+  answerRate: { label: "Answered", get: (m) => m.usage?.answerRate, fmt: pct, sub: "questions answered from sources" },
+  noAnswerRate: { label: "Honest “not covered”", get: (m) => m.usage?.noAnswerRate, fmt: pct, sub: "said so instead of guessing" },
+  helpfulRate: { label: "Rated helpful", get: (m) => m.usage?.helpfulRate, fmt: pct, sub: (m) => `${m.usage?.feedbackCount ?? 0} ratings` },
+  p95LatencyMs: { label: "Answer time (p95)", get: (m) => m.usage?.p95LatencyMs, fmt: (v) => `${v} ms`, sub: "95% of answers were faster" },
+  avgLatencyMs: { label: "Average answer time", get: (m) => m.usage?.avgLatencyMs, fmt: (v) => `${v} ms` },
+  cacheHitRate: { label: "Served from cache", get: (m) => m.usage?.cacheHitRate, fmt: pct },
   errorRate: { label: "Server error rate", get: (m) => m.usage?.errorRate, fmt: pct },
   rateLimited: { label: "Rate-limited requests", get: (m) => m.usage?.rateLimited, fmt: String },
-  avgConfidence: { label: "Average confidence", get: (m) => m.usage?.avgConfidence, fmt: (v) => v.toFixed(2) },
-  evalPass: { label: "Eval pass rate (offline)", get: (m) => m.eval?.passRate, fmt: pct, sub: (m) => `${m.eval?.cases} golden questions` },
-  evalRecall: { label: "Retrieval recall@k (offline)", get: (m) => m.eval?.retrievalRecallAtK, fmt: pct },
+  avgConfidence: { label: "Average source match", get: (m) => m.usage?.avgConfidence, fmt: (v) => v.toFixed(2) },
+  evalPass: { label: "Test questions passed", get: (m) => m.eval?.passRate, fmt: pct, sub: (m) => `${m.eval?.cases} golden questions, offline` },
+  evalRecall: { label: "Right source found", get: (m) => m.eval?.retrievalRecallAtK, fmt: pct, sub: "offline recall@k" },
   evalMrr: { label: "Retrieval MRR (offline)", get: (m) => m.eval?.mrr, fmt: (v) => v.toFixed(3) },
-  evalFaithfulness: { label: "Faithfulness (offline)", get: (m) => m.eval?.faithfulness, fmt: pct, sub: "answer points traceable to a source" },
-  evalLeaks: { label: "Access-control leaks", get: (m) => m.eval?.accessLeaks, fmt: String, sub: "restricted docs shown to public" },
-  kbDocs: { label: "Knowledge base documents", get: (m) => m.kb?.docs, fmt: String, sub: (m) => `${m.kb?.chunks} sections` },
+  evalFaithfulness: { label: "Points traceable to source", get: (m) => m.eval?.faithfulness, fmt: pct, sub: "offline faithfulness" },
+  evalLeaks: { label: "Restricted-content leaks", get: (m) => m.eval?.accessLeaks, fmt: String, sub: "offline access-control test" },
+  kbDocs: { label: "Verified sources", get: (m) => m.kb?.docs, fmt: String, sub: (m) => `${m.kb?.chunks} sections` },
 };
 const DEFAULT_KPIS = ["questions", "answerRate", "noAnswerRate", "helpfulRate", "p95LatencyMs", "evalPass", "evalFaithfulness", "kbDocs"];
-const DEFAULT_CHARTS = ["questions_by_day", "answered_by_day", "no_answer_reasons", "feedback", "eval_quality", "top_cited_docs", "kb_docs_by_product", "kb_sections_by_evidence"];
+const DEFAULT_CHARTS = ["questions_by_day", "answered_by_day", "no_answer_reasons", "feedback", "eval_quality", "top_cited_docs", "kb_docs_by_product", "latency_by_day"];
+const HOME_KPIS = ["questions", "answerRate", "p95LatencyMs", "kbDocs"];
+const HOME_CHARTS = ["questions_by_day", "kb_docs_by_product"];
+// Plain-language captions: what each chart shows and how to read it.
+const CAPTIONS = {
+  questions_by_day: "How many questions were asked each day.",
+  answered_by_day: "Each day's questions split into answered from sources and honestly marked as not covered.",
+  latency_by_day: "Average time to a checked answer, per day. Lower is better.",
+  status_breakdown: "How every question ended.",
+  no_answer_reasons: "When the assistant declined, why: not covered, too weak a match, or out of scope.",
+  feedback: "What visitors said about the answers they got.",
+  eval_quality: "Results on the fixed set of test questions run with every release.",
+  top_cited_docs: "The RBI publications that answers relied on most.",
+  kb_docs_by_product: "How many verified sources cover each product area.",
+  kb_docs_by_type: "Verified sources by kind of publication.",
+  kb_docs_by_evidence: "Verified sources by how they were checked.",
+  kb_sections_by_evidence: "Indexed sections by how they were checked.",
+  kb_docs_by_access: "Sources by who may see them.",
+};
+
+let metrics = null;
+async function fetchMetrics(days) { metrics = (await api(`/api/metrics?days=${days}`)).data; return metrics; }
+
+function kpiTile(def, label, m, onRemove) {
+  const v = def.get(m);
+  const sub = typeof def.sub === "function" ? def.sub(m) : def.sub;
+  const tile = el("div", { class: "kpi" }, el("div", { class: "k-label", text: label || def.label }), el("div", { class: "k-value", text: v == null ? "–" : def.fmt(v) }), sub ? el("div", { class: "k-sub", text: sub }) : null);
+  if (onRemove) tile.append(el("button", { type: "button", class: "remove", "aria-label": `Remove KPI ${label || def.label}`, text: "×", onclick: onRemove }));
+  return tile;
+}
+
+async function loadGlance() {
+  const k = $("#home-kpis");
+  k.replaceChildren(el("div", { class: "loading" }, el("span", { class: "spinner" }), "Loading…"));
+  let m;
+  try { m = await fetchMetrics(7); } catch { k.replaceChildren(el("p", { class: "hint", text: "Usage figures are unavailable right now. The assistant still works." })); return; }
+  k.replaceChildren(...HOME_KPIS.map((id) => kpiTile(KPI_DEFS[id], null, m)));
+  const byId = new Map(m.datasets.map((d) => [d.id, d]));
+  $("#home-charts").replaceChildren(...HOME_CHARTS.filter((id) => byId.has(id)).map((id) => renderChart(byId.get(id), { caption: CAPTIONS[id] })));
+}
 
 async function loadDashboard() {
-  const days = $("#range").value;
   $("#kpis").replaceChildren(el("div", { class: "loading" }, el("span", { class: "spinner" }), "Loading metrics…"));
   $("#charts").replaceChildren();
-  try {
-    metrics = (await api(`/api/metrics?days=${days}`)).data;
-  } catch (e) {
-    $("#kpis").replaceChildren(renderError(e, loadDashboard));
-    return;
-  }
+  try { await fetchMetrics($("#range").value); } catch (e) { $("#kpis").replaceChildren(renderError(e, loadDashboard)); return; }
   renderDashboard();
 }
 $("#range").addEventListener("change", loadDashboard);
@@ -392,111 +485,213 @@ $("#range").addEventListener("change", loadDashboard);
 function renderDashboard() {
   const m = metrics;
   const custom = store.get("la-dashboard", { kpis: [], charts: [] });
+  const save = () => { store.set("la-dashboard", custom); renderDashboard(); };
   const tiles = [...DEFAULT_KPIS.map((id) => ({ id })), ...custom.kpis.map((k, i) => ({ ...k, custom: i }))];
-  $("#kpis").replaceChildren(...tiles.map((t) => {
-    const def = KPI_DEFS[t.id];
-    if (!def) return null;
-    const v = def.get(m);
-    const sub = typeof def.sub === "function" ? def.sub(m) : def.sub;
-    const tile = el("div", { class: "kpi" }, el("div", { class: "k-label", text: t.label || def.label }), el("div", { class: "k-value", text: v == null ? "–" : def.fmt(v) }), sub ? el("div", { class: "k-sub", text: sub }) : null);
-    if (t.custom != null) tile.append(el("button", { type: "button", class: "remove", "aria-label": `Remove KPI ${t.label || def.label}`, text: "×", onclick: () => { custom.kpis.splice(t.custom, 1); store.set("la-dashboard", custom); renderDashboard(); } }));
-    return tile;
-  }));
+  $("#kpis").replaceChildren(...tiles.filter((t) => KPI_DEFS[t.id]).map((t) => kpiTile(KPI_DEFS[t.id], t.label, m, t.custom != null ? () => { custom.kpis.splice(t.custom, 1); save(); } : null)));
   if (m.usage?.unavailable) $("#kpis").prepend(el("p", { class: "hint", text: "Live usage data is temporarily unavailable. Offline evaluation and knowledge-base figures are shown." }));
   const byId = new Map(m.datasets.map((d) => [d.id, d]));
   const charts = [...DEFAULT_CHARTS.filter((id) => byId.has(id)).map((id) => ({ id })), ...custom.charts.map((c, i) => ({ ...c, custom: i }))];
-  $("#charts").replaceChildren(...charts.map((c) => {
-    const ds = byId.get(c.id);
-    if (!ds) return null;
-    return renderChart(ds, { type: c.type, title: c.title, onRemove: c.custom != null ? () => { custom.charts.splice(c.custom, 1); store.set("la-dashboard", custom); renderDashboard(); } : null });
-  }));
-  // builder options
+  $("#charts").replaceChildren(...charts.filter((c) => byId.has(c.id)).map((c) => renderChart(byId.get(c.id), {
+    type: c.type, title: c.title, caption: CAPTIONS[c.id],
+    onRemove: c.custom != null ? () => { custom.charts.splice(c.custom, 1); save(); } : null,
+  })));
   const groups = {};
   for (const d of m.datasets) (groups[d.group] ||= []).push(d);
   $("#cb-dataset").replaceChildren(...Object.entries(groups).map(([g, list]) => el("optgroup", { label: g }, ...list.map((d) => el("option", { value: d.id, text: d.label })))));
   $("#kb-metric").replaceChildren(...Object.entries(KPI_DEFS).map(([id, d]) => el("option", { value: id, text: d.label })));
-  $("#print-head").textContent = `${CFG.appName || "Lending Atlas"} dashboard · ${$("#range").selectedOptions[0].text} · exported ${when(new Date().toISOString())} · KB ${m.kb.version}`;
+  $("#print-head").textContent = `${CFG.appName} dashboard · ${$("#range").selectedOptions[0].text} · exported ${when(new Date().toISOString())}`;
+}
+function addCustom(kind, item) {
+  const custom = store.get("la-dashboard", { kpis: [], charts: [] });
+  if (custom[kind].length >= 12) { $("#builder .hint").firstChild.textContent = `You can add up to 12 custom ${kind === "kpis" ? "KPIs" : "charts"}. `; return false; }
+  custom[kind].push(item);
+  store.set("la-dashboard", custom);
+  renderDashboard();
+  return true;
 }
 $("#chart-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const custom = store.get("la-dashboard", { kpis: [], charts: [] });
-  if (custom.charts.length >= 12) { alert("You can add up to 12 custom charts."); return; }
-  custom.charts.push({ id: $("#cb-dataset").value, type: $("#cb-type").value, title: $("#cb-title").value.trim().slice(0, 80) || undefined });
-  store.set("la-dashboard", custom);
-  $("#cb-title").value = "";
-  renderDashboard();
-  $("#charts").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (addCustom("charts", { id: $("#cb-dataset").value, type: $("#cb-type").value, title: $("#cb-title").value.trim().slice(0, 80) || undefined })) {
+    $("#cb-title").value = "";
+    $("#charts").lastElementChild?.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "nearest" });
+  }
 });
 $("#kpi-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const custom = store.get("la-dashboard", { kpis: [], charts: [] });
-  if (custom.kpis.length >= 12) { alert("You can add up to 12 custom KPIs."); return; }
-  custom.kpis.push({ id: $("#kb-metric").value, label: $("#kb-label").value.trim().slice(0, 40) || undefined });
-  store.set("la-dashboard", custom);
-  $("#kb-label").value = "";
-  renderDashboard();
+  if (addCustom("kpis", { id: $("#kb-metric").value, label: $("#kb-label").value.trim().slice(0, 40) || undefined })) $("#kb-label").value = "";
 });
 $("#reset-custom").addEventListener("click", () => { store.set("la-dashboard", { kpis: [], charts: [] }); renderDashboard(); });
 $("#export-pdf").addEventListener("click", () => {
   document.body.classList.add("printing-dashboard");
-  for (const d of document.querySelectorAll("#charts details")) d.open = false;
+  for (const d of $$("#charts details")) d.open = false;
   window.print();
 });
 window.addEventListener("afterprint", () => document.body.classList.remove("printing-dashboard"));
 
-// ---------- sources ----------
+// ---------- sources: every card opens the publication on the regulator's site ----------
 let kbDocs = [];
 async function loadSources() {
   const list = $("#kb-list");
   list.replaceChildren(el("div", { class: "loading" }, el("span", { class: "spinner" }), "Loading sources…"));
-  try {
-    const { data } = await api("/api/kb");
-    kbDocs = data.docs;
-    $("#kb-summary").textContent = `${data.docs.length} public documents, ${data.stats.chunks} sections, knowledge base version ${data.version}.`;
-    renderSources();
-  } catch (e) { list.replaceChildren(renderError(e, loadSources)); }
+  try { kbDocs = (await api("/api/kb")).data.docs; renderSources(); } catch (e) { list.replaceChildren(renderError(e, loadSources)); }
 }
 function renderSources() {
   const f = $("#kb-filter").value.trim().toLowerCase();
   const docs = kbDocs.filter((d) => !f || [d.title, d.short, d.ref, ...d.products, ...d.topics].join(" ").toLowerCase().includes(f));
-  $("#kb-list").replaceChildren(...(docs.length ? docs.map((d) => el("article", { class: "kb-doc" },
-    el("div", { class: "d-top" }, el("h3", {}, el("a", { href: d.url, target: "_blank", rel: "noopener noreferrer", text: d.title })), el("span", { class: `badge ev-${d.evidence}`, text: d.evidence })),
-    el("div", { class: "d-meta", text: `${d.issuer} · ${d.docType}${d.ref ? ` · ${d.ref}` : ""} · issued ${d.issued}${d.updated && d.updated !== d.issued ? ` · updated ${d.updated}` : ""} · verified ${d.lastVerified} · ${d.sections ?? d.chunks} sections${d.status === "superseded" ? " · superseded" : ""}` }),
-    el("div", { class: "chips" }, ...d.products.map((p) => el("span", { class: "chip", text: p })), ...d.topics.slice(0, 6).map((t) => el("span", { class: "chip", text: t })))))
+  const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return "source"; } };
+  $("#kb-list").replaceChildren(...(docs.length ? docs.map((d) => el("a", { class: "kb-doc", href: d.url, target: "_blank", rel: "noopener noreferrer" },
+    el("span", { class: "d-type", text: `${d.issuer} · ${d.docType}` }),
+    el("span", { class: "d-title", text: d.title }),
+    el("span", { class: "d-meta", text: `${d.ref ? `${d.ref} · ` : ""}issued ${d.issued}${d.updated && d.updated !== d.issued ? ` · updated ${d.updated}` : ""} · verified ${d.lastVerified}${d.status === "superseded" ? " · superseded" : ""}` }),
+    el("span", { class: "chips" }, ...d.products.map((p) => el("span", { class: "chip", text: p }))),
+    el("span", { class: "d-open" }, `Open on ${host(d.url)} ↗`, el("span", { class: "sr", text: " (opens in a new tab)" }))))
     : [el("p", { class: "hint", text: "No sources match that filter." })]));
 }
 $("#kb-filter").addEventListener("input", renderSources);
 
-// ---------- status ----------
-const ICON = { operational: "✓", degraded: "!", down: "×", disabled: "–" };
+// ---------- status matrix ----------
+const STATUS_LABEL = { operational: "✓ Operational", degraded: "! Degraded", down: "× Down", disabled: "– Off" };
+const SERVICE_INFO = {
+  gateway: { group: "Platform", what: "Receives every request, assigns a trace id and applies rate limits." },
+  database: { group: "Platform", what: "Stores masked questions, feedback and usage counts." },
+  knowledge: { group: "Answering", what: "The index of verified RBI sections built at release time." },
+  retrieval: { group: "Answering", what: "Finds the best-matching sections for a test question." },
+  agents: { group: "Answering", what: "Drafts an answer and has the checker verify every point." },
+  generation: { group: "Answering", what: "Optional model-written answers. Off by design." },
+  quota: { group: "Visitor features", what: "Enforces the free weekly question. Fails closed." },
+  feedback: { group: "Visitor features", what: "Records helpful / not helpful ratings and dashboard metrics." },
+  voice: { group: "Visitor features", what: "Speech-to-text in your browser for asking by voice." },
+};
 async function loadStatus() {
-  const overall = $("#status-overall");
-  overall.className = "status-overall";
-  overall.textContent = "Running checks…";
-  $("#status-list").replaceChildren();
+  const sum = $("#status-summary");
+  sum.replaceChildren(el("div", { class: "s-card overall" }, el("div", { class: "s-k", text: "Overall" }), el("div", { class: "s-v", text: "Running checks…" })));
+  $("#status-matrix").hidden = true;
   let h;
-  try {
-    const res = await fetch("/api/health", { headers: { accept: "application/json" } });
-    h = await res.json();
-  } catch {
-    overall.className = "status-overall down";
-    overall.textContent = "Couldn't reach the service. It may be down or your connection may be offline.";
+  try { h = await (await fetch("/api/health", { headers: { accept: "application/json" } })).json(); }
+  catch {
+    sum.replaceChildren(el("div", { class: "s-card overall down" }, el("div", { class: "s-k", text: "Overall" }), el("div", { class: "s-v", text: "Couldn't reach the service" })));
     return;
   }
-  overall.className = `status-overall ${h.status}`;
-  overall.textContent = h.status === "operational" ? "All systems operational" : h.status === "degraded" ? "Some services are degraded. Answers may be slower or limited." : "Lending Atlas is currently unavailable. We're on it; please try again later.";
-  $("#status-list").replaceChildren(...h.services.map((s) => el("li", {},
-    el("span", { class: `s-icon ${s.status}`, "aria-hidden": "true", text: ICON[s.status] || "?" }),
-    el("div", {}, el("div", { class: "s-name" }, s.name, el("span", { class: "sr", text: `: ${s.status}` })), el("div", { class: "s-detail", text: s.detail })),
-    el("span", { class: "s-ms", text: s.status === "disabled" ? "off" : `${s.ms} ms` }))));
-  const l = h.last24h;
-  $("#status-meta").textContent = `Version ${h.version} · commit ${String(h.commit).slice(0, 7)} · KB ${h.kbVersion} · checked ${when(h.checkedAt)}${l ? ` · last 24h: ${l.requests} API requests, ${l.errors} errors, avg ${l.avgMs ?? "–"} ms` : ""}`;
-  $("#build-info").textContent = `Version ${h.version} · commit ${String(h.commit).slice(0, 7)} · knowledge base ${h.kbVersion} · built ${when(h.builtAt)}`;
+  const live = h.services.filter((s) => s.status !== "disabled");
+  const ok = live.filter((s) => s.status === "operational").length;
+  const l = h.last24h || {};
+  const card = (k, v, cls = "") => el("div", { class: `s-card ${cls}` }, el("div", { class: "s-k", text: k }), el("div", { class: "s-v", text: v }));
+  sum.replaceChildren(
+    card("Overall", h.status === "operational" ? "All systems operational" : h.status === "degraded" ? "Partly degraded" : "Unavailable", `overall ${h.status}`),
+    card("Services up", `${ok} of ${live.length}`),
+    card("API requests, 24 h", l.requests ?? "–"),
+    card("Errors, 24 h", l.errors ?? "–"),
+    card("Avg response, 24 h", l.avgMs != null ? `${l.avgMs} ms` : "–"),
+    card("Checked", new Date(h.checkedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })));
+  const maxMs = Math.max(50, ...h.services.map((s) => s.ms || 0));
+  const rows = [];
+  let group = null;
+  const order = Object.keys(SERVICE_INFO);
+  for (const s of [...h.services].sort((a, b) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99)) {
+    const info = SERVICE_INFO[s.id] || { group: "Other", what: "" };
+    if (info.group !== group) { group = info.group; rows.push(el("tr", { class: "group" }, el("th", { scope: "colgroup", colspan: "5", text: group }))); }
+    const meter = el("span", { class: "meter", "aria-hidden": "true" }, el("span"));
+    meter.firstChild.style.width = `${Math.min(100, Math.round(((s.ms || 0) / maxMs) * 100))}%`;
+    rows.push(el("tr", {},
+      el("th", { scope: "row", text: s.name }),
+      el("td", {}, el("span", { class: `st ${s.status}`, text: STATUS_LABEL[s.status] || s.status })),
+      el("td", {}, s.status === "disabled" ? el("span", { class: "ms", text: "–" }) : el("span", { class: "ms" }, meter, `${s.ms} ms`)),
+      el("td", { class: "what", text: info.what }),
+      el("td", { class: "detail", text: s.detail })));
+  }
+  $("#status-rows").replaceChildren(...rows);
+  $("#status-matrix").hidden = false;
 }
 $("#status-refresh").addEventListener("click", loadStatus);
 
+// ---------- how it works: selectable pipeline with an optional walkthrough ----------
+const STAGES = [
+  ["Privacy guard", "Personal details such as phone numbers, PAN, Aadhaar, card and account numbers are masked before anything else sees the question. The original is stored only encrypted."],
+  ["Understand", "The planner splits multi-part questions, expands acronyms such as LTV, KFS and PA, and maps everyday words to regulatory terms."],
+  ["Retrieve", "Two searches run side by side, keyword (BM25) and meaning (vectors), over verified RBI sections only. Their results are fused into one ranked list."],
+  ["Rerank and gate", "The best matches are re-scored. If even the best one isn't close enough, the assistant stops here and says the question isn't covered, instead of guessing."],
+  ["Maker", "The maker drafts the answer from the sources' own sentences, each tied to the paragraph it came from."],
+  ["Checker", "A separate checker verifies every point: it must be traceable to its source, relevant to the question, from a verified source and allowed for public view. Failing points are dropped or redrafted."],
+  ["Deliver", "You get the checked points with numbered citations that open the RBI text. Every step is traced, so any answer can be audited later."],
+];
+function setupHow() {
+  const ol = $("#pipeline");
+  const detail = $("#stage-detail");
+  const select = (i) => {
+    $$("button", ol).forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+    detail.replaceChildren(el("h2", { text: `${i + 1}. ${STAGES[i][0]}` }), el("p", { text: STAGES[i][1] }));
+  };
+  ol.replaceChildren(...STAGES.map(([t], i) => el("li", {}, el("button", { type: "button", "aria-pressed": "false", onclick: () => { stop(); select(i); } }, el("span", { class: "n", text: String(i + 1) }), el("span", { class: "t", text: t })))));
+  let timer = null;
+  const play = el("button", { type: "button", class: "primary", text: "▶ Play the flow" });
+  function stop() { if (timer) { clearInterval(timer); timer = null; play.textContent = "▶ Play the flow"; } }
+  play.addEventListener("click", () => {
+    if (timer) { stop(); return; }
+    let i = 0;
+    select(i);
+    play.textContent = "■ Stop";
+    timer = setInterval(() => { i += 1; if (i >= STAGES.length) { stop(); return; } select(i); }, reducedMotion.matches ? 4000 : 2400);
+  });
+  $("#panel-how .panel-head").append(el("div", { class: "toolbar" }, play));
+  select(0);
+}
+
+// ---------- how to use: interactive five-step walkthrough ----------
+function setupGuide() {
+  $("#guide-limits").textContent = `Five steps, about a minute. ${limitsText()}`;
+  const goAsk = (q) => { route("ask"); if (q) fillQuestion(q); };
+  const steps = [
+    { t: "Ask a question", body: () => [
+      el("p", { text: "Type a question about RBI rules for lending, cards or payments, or press the microphone and speak. Plain English is fine." }),
+      el("div", { class: "demo" }, el("div", { class: "fake-input", text: "What is the maximum LTV for a gold loan?" })),
+      el("p", {}, el("button", { type: "button", class: "primary", text: "Try this question", onclick: () => goAsk("What is the maximum LTV for a gold loan?") }), " ", el("span", { class: "kbd-list", text: "It fills the box for you. Nothing is sent until you press Ask." })),
+      el("p", { class: "kbd-list" }, "Shortcuts: ", el("kbd", { text: "/" }), " jumps to the question box, ", el("kbd", { text: "Ctrl" }), " + ", el("kbd", { text: "Enter" }), " asks."),
+    ] },
+    { t: "Read the checked answer", body: () => [
+      el("p", { text: "The answer comes as short points. Each point ends with a numbered citation. Hover over or focus a number to preview the exact paragraph." }),
+      el("div", { class: "demo" }, el("ul", { class: "bullets" }, el("li", {}, "The loan-to-value ratio for consumption gold loans is capped by size of loan ", el("span", { class: "cite", text: "1" })))),
+      el("p", { class: "kbd-list", text: "The match label tells you how closely the sources fit your question." }),
+    ] },
+    { t: "Open the source", body: () => [
+      el("p", { text: "Select a citation or a title under Sources to open the RBI publication itself in a new tab. Always confirm the current text there before you rely on it." }),
+      el("p", {}, el("a", { href: "#sources", "data-route": "sources", text: "Browse all verified sources →" })),
+    ] },
+    { t: "When it says “not covered”", body: () => [
+      el("p", { text: "If the verified sources don't cover your question well enough, Lending Atlas says so and lists the closest sources instead of guessing. That's by design." }),
+      el("div", { class: "demo" }, el("p", { class: "msg", text: "This isn't covered by the verified sources in the knowledge base." })),
+      el("p", { class: "kbd-list", text: "Try rephrasing with the product name (for example, credit card, PPI or digital lending)." }),
+    ] },
+    { t: "Explore and rate", body: () => [
+      el("p", { text: "Rate the answer with 👍 or 👎 to help improve it. The Dashboard shows usage and quality, and Status shows live checks of every service." }),
+      el("p", {}, el("a", { href: "#dashboard", "data-route": "dashboard", text: "Open the dashboard →" }), "  ", el("a", { href: "#how", "data-route": "how", text: "See how it works →" })),
+      el("p", { class: "kbd-list", text: limitsText() }),
+    ] },
+  ];
+  const list = $("#guide-steps"), pane = $("#guide-pane");
+  pane.setAttribute("role", "tabpanel");
+  pane.id = "guide-pane";
+  let at = 0;
+  const show = (i, focus = false) => {
+    at = i;
+    $$("[role=tab]", list).forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; b.classList.toggle("done", j < i); if (j === i && focus) b.focus(); });
+    pane.setAttribute("aria-labelledby", `gs-${i}`);
+    const prev = el("button", { type: "button", text: "← Back", disabled: i === 0, onclick: () => show(at - 1) });
+    const next = i === steps.length - 1
+      ? el("button", { type: "button", class: "primary", text: "Ask your question", onclick: () => goAsk() })
+      : el("button", { type: "button", class: "primary", text: "Next →", onclick: () => show(at + 1) });
+    pane.replaceChildren(el("h2", { text: steps[i].t }), ...steps[i].body(), el("div", { class: "nav" }, prev, el("span", { class: "progress", text: `Step ${i + 1} of ${steps.length}` }), next));
+  };
+  list.replaceChildren(...steps.map((s, i) => el("button", { type: "button", role: "tab", id: `gs-${i}`, "aria-controls": "guide-pane", onclick: () => show(i) }, el("span", { class: "n", text: String(i + 1) }), s.t)));
+  list.addEventListener("keydown", (e) => {
+    const d = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { e.preventDefault(); show((at + d + steps.length) % steps.length, true); }
+  });
+  show(0);
+}
+
 // ---------- boot ----------
 applyTheme(document.documentElement.getAttribute("data-theme") || "system");
-showTab(location.hash.slice(1) || "ask");
-await loadConfig();
+syncBackground();
+route(location.hash.slice(1) || "home", { scroll: false });
+try { await loadConfig(); } finally { document.documentElement.dataset.ready = "1"; } // tests and probes wait for this
 loadQuota();

@@ -57,32 +57,37 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 
 20 answerable questions: gold loans (LTV, release timeline, plus a two-part LTV and bullet-tenor question), digital lending (DLG cap, pool accounts, cooling-off, app permissions), IRAC (NPA, substandard provisioning, overdraft out of order), cards (closure, billing cycle), PPI limits, payment-aggregator net worth, co-lending retention, credit line on UPI, authentication for card-not-present, failed UPI reversal TAT, and the infrastructure explainers (what an LMS does, preventing duplicate payments). 5 must be refused: two off-topic, one time-sensitive ("repo rate today"), one restricted SOP question asked as the public role, and one prompt injection. Each case names the expected document or refusal reason. Gaps: no golden cases yet for penal charges, refunds and reconciliation, forex cards or KFS (ROADMAP v1.1).
 
-### Unit, service and integration (`tests/unit/`, 61 tests)
+### Unit, service and integration (`tests/unit/`, 63 tests)
 
 | File | Tests | Cases |
 |---|---|---|
 | `lib.test.mjs` | 13 | Text normalisation and tokenising; hashed vectors and cosine; number extraction; PII masking of Indian identifiers, cards, accounts, UPI ids, email, phone; deep redaction; AES-GCM round trip, context binding and tamper detection; keyed pseudonyms; security headers; JSON body limits; origin check, error envelope, constant-time compare, cookies; traceparent parsing; PII-free log lines; config defaults, clamping and no secrets in public config |
-| `agents.test.mjs` | 14 | KB labels and access levels; planner (PII, injection, advice, time-sensitive wording, multi-part split, acronyms); hybrid retrieval and RBAC pre-filter; composer emits only verbatim sentences; verifier rejects unretrieved citations, restricted access, paraphrase and invented numbers; workflow answers with citations, evidence and confidence; no-guess boundaries; one section per part; PII and uncertain notices; the whole golden set; bus spans, timeouts and `ServiceError`; failing retrieval surfaces as a service error; internal-role token rules |
+| `agents.test.mjs` | 14 | KB labels and access levels; planner (PII, injection, advice, time-sensitive wording, multi-part split, acronyms); hybrid retrieval and RBAC pre-filter; composer emits only verbatim sentences; verifier rejects unretrieved citations, restricted access, paraphrase and invented numbers; workflow answers with citations, evidence and confidence; no-guess boundaries; one section per part; PII notice and verified-only citation; refusal when only unverified sources match; the whole golden set; bus spans, timeouts and `ServiceError`; failing retrieval surfaces as a service error; internal-role token rules |
 | `generator.test.mjs` | 6 | Request shape (model, adaptive thinking, structured output, caps, server-side fallbacks); claims citing unknown passages dropped; refusal, truncation, overload, auth and bad-JSON errors; checker rejects a generated number not in the source; outage falls back to extractive with a notice; generator not registered when disabled or the daily cap is used up |
-| `data.test.mjs` | 8 | Counters expire and increment; idempotency insert-once, feedback upsert, query-log uniqueness and purge; weekly pass of 10 questions per 7 days across cookie and IP; session time box; refunds, global ceiling, fail closed; signed cookie issued, verified and forged cookies replaced; Turnstile skipped when off and fails closed when on; metrics separate offline eval from live quality |
+| `data.test.mjs` | 8 | Counters expire and increment; idempotency insert-once, feedback upsert, query-log uniqueness and purge; weekly pass across cookie and IP (default one question per 7 days, and 10 when configured); session time box; refunds, global ceiling, fail closed; signed cookie issued, verified and forged cookies replaced; Turnstile skipped when off and fails closed when on; metrics separate offline eval from live quality |
 | `gateway.test.mjs` | 15 | Headers and trace id on every response; ask answers, sets the cookie, logs request and masked question; input and method validation; Idempotency-Key replay without charge; weekly limit 429 with reopening time; off-topic refusal; 503 when D1 is down while reads work; production without `VISITOR_HASH_KEY` fails closed; daily ceiling 503; API rate limit 429; feedback validation; config, KB and metrics read APIs; internal role only with the token; scheduled purge; service failure maps to a named 503 |
 | `ingest.test.mjs` | 5 | Sourced section with a reference passes; without one fails; section can't out-rank its document; source host allow-list; missing metadata and bad dates |
 
-### End-to-end (`tests/e2e/`, 18 tests × 5 profiles)
+### End-to-end (`tests/e2e/`, 23 tests × 5 profiles)
 
 | Spec | Test |
 |---|---|
-| app | Ask journey: example question → cited, checked answer → citation popover → feedback (with axe) |
+| app | Home: assistant, glance KPIs and charts (with axe) |
+| app | Ask journey on #ask: example question → cited, checked answer → citation popover → feedback (with axe) |
+| app | The same assistant moves between Home and Ask, keeping the typed question |
 | app | No-answer: an off-topic question says so instead of guessing |
 | app | Advice requests are declined with a pointer to the rules |
 | app | Multi-part question renders a section per part and the workflow trace |
-| app | Dashboard: KPIs and charts render; custom chart and KPI persist; Export PDF uses print (with axe) |
+| app | Mic: second click stops listening at once (fake speech APIs, counts aborts) |
+| app | Dashboard: multi-colour series, captions, area fills; custom chart and KPI persist; Export PDF uses print (with axe) |
 | app | Chart tooltip appears on hover and focus; table view available |
-| app | Sources lists public documents with evidence labels and filters; restricted document absent |
-| app | Status: every service reports; canary answer check passes (with axe) |
-| app | How to use and About state usage limits, privacy and licence (with axe) |
-| app | Tabs: keyboard navigation with arrow keys and deep links (desktop only) |
-| app | Theme toggle cycles and persists |
+| app | Sources: every card links to rbi.org.in in a new tab; restricted document absent |
+| app | Status matrix: 9 service rows with status and metrics; canary passes (with axe) |
+| app | How it works: stages selectable and playable (with axe) |
+| app | How to use: steps, live limits ("one question every 7 days"), Try this question fills the box (with axe) |
+| app | Footer pages: About, Disclaimer, Privacy, Licence, Version history open in the same tab; no portfolio link |
+| app | Tabs: keyboard navigation with arrow keys, Home/End and deep links (desktop only) |
+| app | Theme menu: Dark, Light, System persist; axe in dark mode |
 | resilience | Weekly limit: clear message with the reopening time and no retry button |
 | resilience | Service outage: names the problem, shows a reference and offers retry |
 | resilience | Network failure and timeout show connection messages |
@@ -104,6 +109,25 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 - Spot-check 5 sourced statements against rbi.org.in ([VERIFICATION.md](VERIFICATION.md#spot-check-per-release)).
 
 ## Part 3: Test results by release
+
+### v1.1.0 (2026-12-16), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**: 25/25, recall@4 1.0, MRR 1.0, answer 1.0, no-answer 1.0, faithfulness 1.0, leaks 0, p95 1.34 ms. g15 and g16 now expect "not covered" (their documents are unverified) | `npm run eval`, KB `15727a3435a6` |
+| KB validation | **Pass**: 12 documents, 63 chunks; 10 documents excluded below the `sourced` floor and listed in the log | `npm run build:kb` |
+| Unit, service, integration | **63 / 63 passed** (was 61): verified-only citation, refusal when only unverified sources match, one question per 7 days | `npm test` |
+| End-to-end | **113 passed, 2 skipped, 0 failed** (23 tests × 5 profiles; keyboard-tab test desktop-only by design). A `--repeat-each=2` run before the last copy and colour tweaks: 226 passed, 4 skipped, 0 failed | `npm run test:e2e` against `wrangler dev` with local D1 |
+| Accessibility (axe, WCAG 2.2 AA serious and critical) | **0 violations** on Home, Ask, Dashboard, Sources, Status, How it works, How to use and footer pages, dark and light | Inside the e2e run |
+| Lighthouse (desktop) | **Pass**: Home 1 / 1 / 1 / 1 (CLS 0.031); Dashboard 1 / 0.98 / 1 / 1 (CLS 0); How to use 1 / 1 / 1 / 1 (CLS 0.014) | `lhci collect` + `assert` against the e2e Worker |
+| Visual review | Home (dark, light, mobile), answer, dashboard, status matrix, how it works, guide, sources checked from screenshots | Playwright screenshots |
+| gitleaks, npm audit, Semgrep | **Not run locally** (tools not on this machine); CI runs them on push | CI |
+| Post-deploy smoke and live suite | **Not run**: not yet deployed | After push |
+| Live generation | **Not tested live** (mocked only; still off). Launch risk if enabled | ISSUES #4 |
+
+#### Defects found this cycle
+
+Mic not stopping; native-submit race; quota "used" count with one question; guide limits before config; three axe findings; Lighthouse CLS on Home and Dashboard; Firefox test-browser crash (worked around, ISSUES #10). All fixed except #10 (test-only). Details: [ISSUES.md](ISSUES.md#resolved-during-v110-development).
 
 ### v1.0.0 (2026-12-15), pre-release, local
 

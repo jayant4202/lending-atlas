@@ -17,7 +17,7 @@
 | 1 | Opens the site from the portfolio | Shows Ask with examples and the weekly-pass status | Understands what to ask within 5 seconds |
 | 2 | Types or speaks a question | Validates, masks PII, checks the weekly pass | No friction for the first question |
 | 3 | Waits | Runs planner → retriever → reranker → gate → maker → checker | Answer in under 1 second |
-| 4 | Reads the answer | Bulleted points with numbered citations, evidence badge, confidence | Each point is a rule they can quote |
+| 4 | Reads the answer | Bulleted points with numbered citations to verified sources and a match label | Each point is a rule they can quote |
 | 5 | Hovers or taps a citation | Popover: document, section, paragraph, issue date, last verified, snippet, link | Trusts the source without leaving the page |
 | 6 | Opens the source | rbi.org.in in a new tab | Can verify the paragraph |
 | 7 | Rates the answer | 👍, or 👎 with a reason | Feedback captured for the weekly review |

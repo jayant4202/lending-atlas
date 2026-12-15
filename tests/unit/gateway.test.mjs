@@ -58,10 +58,10 @@ test("ask: Idempotency-Key replays the first answer without using another questi
   assert.equal((await ask(env, "npa", { headers: { "idempotency-key": "bad key!" } })).status, 400);
 });
 
-test("ask: weekly pass — 10 questions, then a clear 429 with the reopening time", async () => {
+test("ask: weekly pass — one question by default, then a clear 429 with the reopening time", async () => {
   const env = makeEnv();
   let cookie;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 1; i++) {
     const r = await ask(env, "When does a term loan become an NPA?", { cookie });
     assert.equal(r.status, 200, `question ${i + 1}`);
     cookie ||= r.cookie;

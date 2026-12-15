@@ -29,7 +29,7 @@ grep -qE '"status":"(operational|degraded)"' "$tmp/health.b" && ok "overall stat
 grep -qE '"commit":"[0-9a-f]{7,40}"' "$tmp/health.b" && ok "build commit $(grep -oE '"commit":"[0-9a-f]+"' "$tmp/health.b" | cut -d'"' -f4 | cut -c1-7)" || bad "health has no build commit (built outside Workers Builds?)"
 grep -q '"id":"agents","name":"[^"]*","status":"operational"' "$tmp/health.b" && ok "maker–checker canary answered" || bad "answer agents canary failed"
 grep -q '"id":"quota","name":"[^"]*","status":"operational"' "$tmp/health.b" && ok "usage limits operational (VISITOR_HASH_KEY set)" || bad "usage limits not operational: set VISITOR_HASH_KEY"
-grep -q '"id":"generation","name":"[^"]*","status":"disabled"' "$tmp/health.b" && ok "live generation is off" || echo "  ! live generation is ON: confirm spend controls (docs/SECURITY.md)"
+grep -q '"id":"generation","name":"[^"]*","status":"disabled"' "$tmp/health.b" && ok "live generation is off" || echo "  ! live generation is ON: confirm spend controls (SECURITY.md)"
 [[ "$(header health x-trace-id)" =~ ^[0-9a-f]{32}$ ]] && ok "x-trace-id present" || bad "x-trace-id missing or malformed"
 
 echo "Pages and headers"

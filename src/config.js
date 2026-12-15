@@ -1,6 +1,6 @@
 // Runtime configuration: the one place that reads Worker vars and secrets. Every value has a safe
 // default and is clamped to a sane range, so a typo in the dashboard cannot open the service up.
-// Each variable is documented in docs/SETUP.md → "Configuration reference".
+// Each variable is documented in docs/engineering/SETUP.md → "Configuration reference".
 
 const int = (v, d, min, max) => {
   const n = Number.parseInt(v ?? "", 10);
@@ -23,7 +23,7 @@ export function loadConfig(env = {}) {
   const environment = str(env.ENVIRONMENT, "development");
   return Object.freeze({
     appName: str(env.APP_NAME, "Lending Atlas"),
-    tagline: str(env.APP_TAGLINE, "Cited answers on Indian lending and payments rules"),
+    tagline: str(env.APP_TAGLINE, "AI assistant for teams building lending and payments products"),
     environment,
     publicOrigin: str(env.PUBLIC_ORIGIN, ""),
     repoUrl: httpsUrl(env.REPO_URL, REPO),
@@ -34,7 +34,7 @@ export function loadConfig(env = {}) {
     quotaEnabled: bool(env.QUOTA_ENABLED, true),
     sessionsPerWindow: int(env.SESSIONS_PER_WINDOW, 1, 1, 50),
     quotaWindowDays: int(env.QUOTA_WINDOW_DAYS, 7, 1, 31),
-    questionsPerSession: int(env.QUESTIONS_PER_SESSION, 10, 1, 1000),
+    questionsPerSession: int(env.QUESTIONS_PER_SESSION, 1, 1, 1000),
     sessionMinutes: int(env.SESSION_MINUTES, 30, 5, 1440),
     apiRequestsPerVisitorPerMinute: int(env.API_REQUESTS_PER_VISITOR_PER_MINUTE, 60, 5, 10000),
     questionsPerDayGlobal: int(env.QUESTIONS_PER_DAY_GLOBAL, 5000, 0, 1000000),
@@ -54,6 +54,9 @@ export function loadConfig(env = {}) {
     minConfidence: num(env.MIN_CONFIDENCE, 0.35, 0, 1),
     maxBullets: int(env.MAX_BULLETS, 6, 1, 12),
     checkerMaxRevisions: int(env.CHECKER_MAX_REVISIONS, 1, 0, 3),
+    // Only text at or above this evidence level may be cited (checker rule 4). The build applies the same
+    // floor to public documents (KB_MIN_EVIDENCE), so weaker text never reaches the index.
+    citeMinEvidence: oneOf(env.CITE_MIN_EVIDENCE, ["sourced", "tested"], "sourced"),
     staleAfterDays: int(env.KB_STALE_DAYS, 120, 7, 3650),
     answerCacheSeconds: int(env.ANSWER_CACHE_SECONDS, 3600, 0, 86400 * 7),
 
@@ -81,7 +84,7 @@ export function loadConfig(env = {}) {
       "Can an LSP collect repayments in its own pool account?",
       "When does a term loan become an NPA?",
       "What is the TAT for a failed UPI transfer?",
-      "How do we prevent duplicate payments?",
+      "What is the cooling-off period for digital loans?",
     ]).slice(0, 8),
 
     // Secret presence only: values are never copied into config or logs.
@@ -93,12 +96,13 @@ export function loadConfig(env = {}) {
 }
 
 /** What browsers may see (GET /api/config). Never includes secrets or internal thresholds. */
-export function publicConfig(cfg, kb) {
+export function publicConfig(cfg, kb, version = null) {
   return {
     appName: cfg.appName,
     tagline: cfg.tagline,
     environment: cfg.environment,
-    links: { repo: cfg.repoUrl, portfolio: cfg.portfolioUrl },
+    version,
+    links: { repo: cfg.repoUrl },
     usage: {
       enabled: cfg.quotaEnabled,
       sessionsPerWindow: cfg.sessionsPerWindow,

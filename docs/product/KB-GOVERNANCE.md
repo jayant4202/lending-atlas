@@ -1,6 +1,6 @@
 # Knowledge-base governance
 
-The assistant is only as good as its knowledge base. This is the product policy for what goes in, who owns it, how it stays fresh, and who can see it. Mechanics (file format, build) are in [../KNOWLEDGE-BASE.md](../KNOWLEDGE-BASE.md).
+The assistant is only as good as its knowledge base. This is the product policy for what goes in, who owns it, how it stays fresh, and who can see it. Mechanics (file format, build) are in [../KNOWLEDGE-BASE.md](KNOWLEDGE-BASE.md).
 
 ## High-signal content only
 

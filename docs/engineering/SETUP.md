@@ -102,12 +102,12 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | Variable | Default | Range or format | Production | Notes |
 |---|---|---|---|---|
 | `APP_NAME` | Lending Atlas | text | same | Header and page title |
-| `APP_TAGLINE` | Cited answers on Indian lending and payments rules | text | same | |
+| `APP_TAGLINE` | AI assistant for teams building lending and payments products | text | same | |
 | `ENVIRONMENT` | development | `production`, `development`, `test` | **production** | Production requires `VISITOR_HASH_KEY` (fails closed) and adds `upgrade-insecure-requests` to the CSP |
 | `PUBLIC_ORIGIN` | (empty) | origin | **https://lending-atlas.apps.jayantgoswami.com** | Allowed `Origin` for POSTs, in addition to the request's own host |
 | `CORS_ORIGINS` | (empty) | comma list | empty | Extra allowed origins (none needed) |
 | `REPO_URL` | https://github.com/jayant4202/lending-atlas | https URL | same | |
-| `PORTFOLIO_URL` | https://jayantgoswami.com/ | https URL | same | |
+| `PORTFOLIO_URL` | https://jayantgoswami.com/ | https URL | same | Not shown in the UI since 1.1.0 (no portfolio link in any footer); kept for logs and future use |
 | `EXAMPLE_QUESTIONS` | 5 built-in examples | comma list, max 8 | same | Example chips under the ask box |
 
 ### Usage limits (weekly pass)
@@ -117,7 +117,7 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `QUOTA_ENABLED` | true | bool | true | Turning it off removes the weekly pass (not recommended in production) |
 | `SESSIONS_PER_WINDOW` | 1 | 1–50 | 1 | Sessions per visitor per window |
 | `QUOTA_WINDOW_DAYS` | 7 | 1–31 | 7 | "Once a week" |
-| `QUESTIONS_PER_SESSION` | 10 | 1–1000 | 10 | |
+| `QUESTIONS_PER_SESSION` | 1 | 1–1000 | **1** | One free question per visitor per window (was 10 before 1.1.0). The UI copy adapts: "Your free question this week is ready" when 1, "N questions" otherwise |
 | `SESSION_MINUTES` | 30 | 5–1440 | 30 | A session ends at this time or when its questions run out |
 | `QUESTIONS_PER_DAY_GLOBAL` | 5000 | 0–1,000,000 | 5000 | Site-wide ceiling. 0 pauses questions |
 | `API_REQUESTS_PER_VISITOR_PER_MINUTE` | 60 | 5–10000 | 60 | All `/api/*` calls |
@@ -145,6 +145,7 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `CHECKER_MAX_REVISIONS` | 1 | 0–3 | Maker–checker revision loops |
 | `KB_STALE_DAYS` | 120 | 7–3650 | Documents not re-verified within this many days are flagged (build warning and Status) |
 | `ANSWER_CACHE_SECONDS` | 3600 | 0–604800 | Edge cache for public extractive answers (0 turns it off) |
+| `CITE_MIN_EVIDENCE` | sourced | `sourced`, `tested` | Checker: the weakest evidence level a **public** passage may have and still be cited. Below it the point is dropped (`below_evidence_floor`). Internal documents are exempt (they are role-gated). Can only be raised, never lowered to `uncertain` |
 
 ### Live generation (off)
 
@@ -180,23 +181,24 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `KB_VECTOR_DIM` | 1024 (128–8192) | Hashed n-gram vector dimensions |
 | `KB_MAX_LINES_PER_CHUNK` | 8 (2–40) | Chunk size cap in lines; chunks never cross a section heading |
 | `KB_STALE_DAYS` | 120 | Build warns for documents not re-verified within this many days |
+| `KB_MIN_EVIDENCE` | sourced (`uncertain`, `sourced`, `tested`) | Sections of **public** documents below this level are left out of the index; documents left empty are excluded and listed in the build log. Hashed into the KB version. Set `uncertain` only to restore the 1.0 behaviour |
 | `EVAL_VERBOSE` | (unset) | Print every golden-set case |
 | `EVAL_MIN_PASS` | 0.9 | Build fails below this golden-set pass rate, below 100% faithfulness, or on any leak |
-| `WORKERS_CI_COMMIT_SHA` / `GITHUB_SHA` | set by CI | Build commit reported by `/api/health` |
+| `WORKERS_CI_COMMIT_SHA` / `GITHUB_SHA` / `CF_PAGES_COMMIT_SHA` | set by CI | Build commit reported by `/api/health`. Accepted only if it is a 7–40 character hex SHA; otherwise the build uses `git rev-parse HEAD`, then `local` |
 
 ## Enabling live generation
 
-Off by design. Turning it on costs money, so it needs the owner's approval first (estimated worst case at defaults about $4 a day; see [SECURITY.md → Spend controls](../SECURITY.md#spend-controls-live-generation)). Checklist:
+Off by design. Turning it on costs money, so it needs the owner's approval first (estimated worst case at defaults about $4 a day; see [SECURITY.md → Spend controls](../../SECURITY.md#spend-controls-live-generation)). Checklist:
 
 1. Set a hard monthly spend limit in the Anthropic Console.
 2. Turn on Turnstile (`REQUIRE_TURNSTILE=true`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`).
 3. Set `ANTHROPIC_API_KEY` with `npx wrangler secret put ANTHROPIC_API_KEY`.
 4. Set `GENERATION_ENABLED=true` in `wrangler.jsonc` and release, or in the dashboard to try it first.
 5. Ask 10 golden-set questions on production. Check that answers carry `mode: generative`, the checker keeps claims, and the `query_log` token counts match the estimate. Record the run in [TESTING.md](TESTING.md).
-6. Update PRIVACY.md and the About tab: questions will then be sent to Anthropic.
+6. Update PRIVACY.md and the Privacy page (`#page-privacy` in `public/index.html`): questions will then be sent to Anthropic.
 
 Kill switch: set `GENERATION_ENABLED=false` or `GENERATIONS_PER_DAY_GLOBAL=0`. Answers fall back to extractive immediately.
 
 ## Updating the knowledge base
 
-See [KNOWLEDGE-BASE.md](KNOWLEDGE-BASE.md): add or edit a Markdown file under `kb/docs/` with the required front matter, run `npm run build` (it validates metadata and runs the eval), add golden-set cases for new content, and release.
+See [KNOWLEDGE-BASE.md](../product/KNOWLEDGE-BASE.md): add or edit a Markdown file under `kb/docs/` with the required front matter, run `npm run build` (it validates metadata and runs the eval), add golden-set cases for new content, and release.
