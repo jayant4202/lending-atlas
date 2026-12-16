@@ -103,6 +103,57 @@ Lending Atlas stores operational data only: usage, logs and feedback. The knowle
 | value | INTEGER | no | Count |
 | expires_at | INTEGER | no | |
 
+### `corpus_doc`: one row per source document in the full-text corpus (1.2.0). Retention: until the next corpus load removes it
+
+| Column | Type | Null | Description |
+|---|---|---|---|
+| id | TEXT PK | no | `<source>-<publisher id>`, e.g. `rbi-md-13156`, `rbi-notif-13724` |
+| source | TEXT | no | Crawl source (`rbi-md`, `rbi-notif`); new publishers add values, not columns |
+| issuer | TEXT | no | Publishing organisation, e.g. Reserve Bank of India |
+| doc_type | TEXT | no | `master-direction`, `master-circular`, `amendment`, `notification`, `draft` |
+| title, short | TEXT | no | Full title; compact title for citations |
+| ref, dept_ref, department | TEXT | yes | Publisher reference (RBI/YYYY-YY/N), department reference and name |
+| issued_on, updated_on | TEXT | yes | ISO dates |
+| status | TEXT | no | CHECK `in-force`, `withdrawn`, `superseded`, `draft` |
+| withdrawn_on | TEXT | yes | From the publisher's withdrawal watermark |
+| url | TEXT | no | Publisher page (https only) |
+| entities, products, topics | TEXT (JSON array) | no | Tags from `scripts/corpus/tags.mjs` rule tables |
+| evidence | TEXT | no | CHECK `uncertain`, `sourced`, `tested`; corpus rows are `sourced` |
+| verification | TEXT | no | Default `automated-verbatim` |
+| indexed | INTEGER | no | 1 = searchable |
+| chunk_count | INTEGER | no | Passages |
+| content_hash | TEXT | no | Change detection for incremental loads |
+| fetched_at, verified_on | TEXT | yes | When fetched; when last spot-checked |
+| schema_version | INTEGER | no | Row format version (default 1) |
+
+No secondary indexes: the catalogue (about 1,800 rows) is read whole for Sources and cached per isolate, and every index would add a write per document per load. `indexed = 0` marks a catalogue-only document (withdrawn documents by default, `CORPUS_INDEX_WITHDRAWN`): listed with title, link and status, its text not stored.
+
+### `corpus_text`: one row per DISTINCT passage. Retention: until no indexed document contains it (the loader deletes it)
+
+Entity-wise directions repeat most paragraphs word for word (21,115 distinct searchable passages behind 29,855 per-document passages in the 2026-12-16 build), so text is stored once and `refs` lists every place it appears. Write-optimised for D1's free plan: no secondary indexes, one FTS entry per passage.
+
+| Column | Type | Null | Description |
+|---|---|---|---|
+| rowid | INTEGER PK | no | First 52 bits of sha256 of the hash: stable across loads, so no unique index is needed; the loader fails on a collision |
+| hash | TEXT | no | Hash of heading + lines (build `text_hash`) |
+| heading | TEXT | no | Section heading |
+| body | TEXT | no | Verbatim sentences, one per line (`\n`). Searched by FTS, quoted by the composer, matched by the checker; never paraphrased |
+| refs | TEXT (JSON array) | no | `[[doc_id, seq, para, chapter], …]`, sorted by document then position. `para` is the citation, e.g. `para 10(i, ii)`, `Annex 2`. At query time the reference chosen is in force, for the institution type the question names (default Commercial Banks), newest first |
+| rev | TEXT | no | Hash of heading, body and refs: a changed `refs` is a one-row update without re-indexing |
+
+### `corpus_fts`: FTS5 external-content index over `corpus_text(heading, body)`
+
+Tokeniser `porter unicode61`, `columnsize=0` (no per-row size table: one write less per passage), index page size `pgsz = 32000` (about a quarter fewer index rows written than the 4,050-byte default). **Do not set `pgsz` to 65536**: FTS5 fails its integrity check at full corpus size; a unit test guards the value. Kept in step by insert, delete and update-of-text triggers on `corpus_text`. Queries are built only from letters and digits (2–40 characters, quoted), so FTS syntax in a question can't reach it.
+
+### `corpus_term`: document frequency of common words (WITHOUT ROWID). Retention: replaced on each load
+
+| Column | Type | Null | Description |
+|---|---|---|---|
+| term | TEXT PK | no | Lower-case word as the planner emits it |
+| df | INTEGER | no | Passages containing the word's stem, rounded to 2 significant digits (fewer rewrites on refresh) |
+
+Only words in more than max(2% of passages, 50) are listed (1,763 in the 2026-12-16 build); a missing word is rare. The corpus agent uses it to drop the most common concept first when relaxing a query (see ARCHITECTURE → Corpus agent).
+
 ## Data outside D1
 
 | Data | Where | Retention |
@@ -111,6 +162,8 @@ Lending Atlas stores operational data only: usage, logs and feedback. The knowle
 | Answer cache | Cloudflare edge cache, key = KB version + hash of the masked question | `ANSWER_CACHE_SECONDS` (1 hour) |
 | `la_vid` cookie | Visitor's browser | 7 days |
 | Custom dashboard items | Visitor's `localStorage` (`la-dashboard`), plus theme (`la-theme`) | Until cleared |
+| Chats (1.2.0) | Visitor's `localStorage` (`la-chats`): `{v:1, active, chats:[{id, title, named, created, updated, turns:[{q, cq, a, at}]}]}`. `q` and `cq` are the server-masked question and resolved question; nothing unmasked is stored. Capped by `CHAT_MAX_CHATS`, `CHAT_MAX_TURNS` and 1.5 MB | Until the visitor deletes the chat or clears storage |
+| Corpus build | `.corpus-cache/`, `corpus-build/` on the operator's machine (git-ignored) | Until deleted |
 | Platform logs and traces | Cloudflare Workers Observability | Per account plan |
 
 ## Changing the schema

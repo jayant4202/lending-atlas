@@ -6,7 +6,9 @@ issuer: Reserve Bank of India
 doc_type: master-direction
 ref: RBI/2025-26/36; DOR.STR.REC.19/21.07.001/2025-26
 issued: 2025-05-08
-status: in-force
+status: withdrawn
+withdrawn_on: 2025-12-04
+replaced_by: Entity-wise "Credit Facilities" Master Directions issued November 28, 2025 (digital lending provisions consolidated there)
 url: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12848
 products: [digital-lending, personal-loan, credit-line, bnpl, msme-loan]
 topics: [lsp, dla, dlg, kfs, cooling-off, data-privacy, grievance, multi-lender, cims, disbursal, repayment]

@@ -6,9 +6,57 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [1.2.0](#120--full-text-corpus-and-chats) | 2026-12-16 | Full-text RBI corpus; chats with follow-ups; Sources facets; fixes for 1.1.0 smoke and CI | 1.10.1 (no change needed) |
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 1.2.0 — Full-text corpus and chats
+
+**Goal.** Act on the owner's 14-point review of 1.1: fix the failed post-deploy checks, go from 12 curated documents to the full body of RBI directions and notifications, make Ask a real chat with follow-ups that keep context without guessing, and make Sources and the charts easier to use.
+
+### What shipped
+
+- **Corpus agent (new service).** `scripts/corpus/crawl.mjs` fetches RBI Master Directions (index + every page) and notifications (by id range) politely (`CORPUS_DELAY_MS`, identifying user agent, cache in `.corpus-cache/`). `build.mjs` parses each page into verbatim lines with paragraph numbers, chapters and annex labels, detects the RBI *Withdrawn* watermark, tags institution type, product and topic from rule tables (`tags.mjs`), drops table-of-contents and "Deleted vide …" placeholder lines and duplicate notification copies, and writes `corpus-build/`. `load.mjs` writes only changed documents to D1 (content hash), within a daily write budget. Build 2026-12-16: **1,066 documents, 66,382 passages (31,211 unique), 92 withdrawn, 0 parse failures.**
+- **Retrieval.** At request time the corpus agent plans FTS5 queries from strict (every concept) to loose (the most common concept dropped first, using `corpus_term`; then any rare word), so a question reads hundreds of index entries, not tens of thousands. Ranking is BM25 with heading weight 2. It picks each distinct passage's place: in force, for the institution type the question names (default Commercial Banks, a 30% boost, not a blanket win), newest first. Passages join a request-local view of the index, so the same reranker, maker and checker apply.
+- **Trust labels.** Corpus passages are `evidence: sourced`, `verification: automated-verbatim`; every answer that uses them carries a notice saying so, and every citation opens the RBI page with the paragraph reference. Withdrawn documents are never searched in the corpus; curated withdrawn documents are ranked down (× 0.7) with a "withdrawn, reference only" notice.
+- **Chats.** The browser sends up to `CHAT_CONTEXT_TURNS` earlier questions (masked server-side, validated: array ≤ 20, each ≤ 2 × `MAX_QUERY_CHARS`; 400 `bad_context` otherwise). A follow-up (short, pronoun- or "what about"-led, or no domain words) is combined with the previous resolved question for retrieval only; its own words are marked as the focus so the new detail must be covered; a newly named institution type replaces the earlier one. The response carries `resolvedQuery` and `contextQuery` (what the browser stores for the next turn). Context is never quoted and never reaches the composer, so it can't add claims. Injection attempts in context are dropped.
+- **UI.** Ask: chat list, new / rename / delete, persistent threads, sticky composer, Enter to send. Sources: search + six facets + paging. Question meter on both composers. Mic animation. Charts: 8 hues + texture, moving average, trend line, KPI deltas and sparklines.
+- **Licence and copy.** Proprietary licence everywhere; organisation-neutral disclaimer; no release-notes link on the site.
+
+### Trade-offs the owner should know
+
+- **Corpus answers are automated-verbatim, not human-verified.** The quoted text is the publisher's own (spot-check: 12 of 12 random passages matched the live RBI page line for line, VERIFICATION.md), but the choice of passage is the retriever's. The notice says so on every such answer. Curated documents remain the human-verified layer.
+- **NPCI is not in this release.** npci.org.in refuses automated requests (HTTP 403) and its circulars are PDFs. Planned for 1.3 with a PDF text pipeline and the owner's go-ahead on the approach (ROADMAP → Next).
+- **Loading production needs the owner** (`npm run corpus:load:remote`, SETUP → Source corpus). Free plan only: the loader asks D1 for its own 24-hour write count, keeps 15,000 rows for the app and loads up to 85,000 rows a run, so the full corpus takes **3 daily runs** (each at least 24 hours after the last). Until then, newer documents answer first and older ones aren't in answers yet.
+- **Storage redesigned before release (no migration churn).** `0002_corpus.sql` was unreleased, so it was rewritten rather than followed by a 0003: distinct passages (`corpus_text`) replace per-document rows, withdrawn text isn't stored, FTS pages are 32,000 bytes, and secondary indexes are gone. Measured on the same 1,780-document crawl: 21,115 passages to store instead of 114,070, about 195,000 rows written instead of about 800,000.
+
+### Verification
+
+Full results: [TESTING.md → v1.2.0](TESTING.md#v120-2026-12-16-pre-release-local). Summary: eval 25/25 (MRR 0.972, faithfulness 1.0, leaks 0); unit 79/79; e2e 118 passed, 2 skipped by design (24 tests × 5 profiles), axe clean; Lighthouse performance 0.97–1.0, accessibility 1.0; corpus question set 9/9 and follow-up set 10/10 on target; adversarial API set 15/15 handled. **Not verified:** CI on GitHub, production deploy, production corpus load, smoke and live suite.
+
+### Optimised (measured)
+
+| What | Before (1.1.0) | After (1.2.0) |
+|---|---|---|
+| Sources that can be cited | 12 documents, 63 chunks | 12 curated + 1,394 searchable corpus documents (1,780 listed), 21,115 distinct passages |
+| Passages to load | 96,851 (first corpus build) | 21,115 distinct (stored once; duplicate notification copies, placeholder and amendment-note lines, table fragments and withdrawn-only text removed) |
+| D1 rows written for a full load | about 680,000 (7 per passage, per-document rows) | about 195,000 estimated (9 per distinct passage; 8.65 measured locally): 3 free daily runs. The old layout would write about 800,000 for the same crawl (−76%) |
+| Index entries read by a broad question | up to 25,068 (OR of every word) | at most a few hundred (strict query first, relaxed by commonness) |
+| Corpus question latency in-process (p95) | 126 ms | 13 ms |
+| Worker CPU per question excluding D1 I/O (p95) | 5.6 ms at top-k 12 | 5.9 ms at top-k 8; p50 3.1 ms |
+| Corpus answer latency (in-process, node stand-in) | — | 8–40 ms per question |
+| Client JS + CSS + HTML, gzip | 32.5 KB | 41.2 KB (+chat, facets, meter, trend charts; still no third-party requests) |
+| Lighthouse performance / accessibility | 1.0 / 0.98 (Dashboard) | 1.0 / 1.0 (Dashboard), 0.97–1.0 / 1.0 (Home, Ask) |
+| Dead code removed | — | client-side source filtering (`kbDocs`), the shared Home/Ask assistant move, single-colour series fallback |
+
+### Rollback
+
+Return to **1.1.0** (commit `4cded32`): Cloudflare → Workers & Pages → lending-atlas → Deployments → 1.1.0 → **Rollback**, then revert the 1.2.0 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Lighter option first:** `CORPUS_ENABLED=false` turns the corpus agent off without a code change; answers use the curated index only.
+- **Not undone:** migration `0002_corpus.sql` is additive; 1.1.0 ignores the corpus tables. Drop them only if you want the space back (`DROP TABLE corpus_fts; DROP TABLE corpus_text; DROP TABLE corpus_term; DROP TABLE corpus_doc;`). Visitors' saved chats stay in their browsers; 1.1.0 ignores `la-chats`. Secrets are unchanged (and must stay runtime secrets).
+- **Linked system:** none. The portfolio 1.10.1 copy is still accurate for 1.2.0.
 
 ## 1.1.0 — Redesign and verified-only citations
 

@@ -37,7 +37,31 @@ export function evalDatasets(evalResult) {
   ];
 }
 
-export async function buildMetrics({ repo, kb, evalResult, days }) {
+// Source corpus composition (D1): what the full-text corpus holds, by year, document type and the
+// institution types it applies to. Aggregates over public reference data only.
+async function corpusDatasets(db) {
+  if (!db) return [];
+  try {
+    const [years, types, entities, issuers] = await Promise.all([
+      db.prepare("SELECT substr(issued_on, 1, 4) AS label, COUNT(*) AS value FROM corpus_doc WHERE issued_on IS NOT NULL GROUP BY 1 ORDER BY 1").all(),
+      db.prepare("SELECT doc_type AS label, COUNT(*) AS value FROM corpus_doc GROUP BY 1 ORDER BY 2 DESC").all(),
+      db.prepare("SELECT j.value AS label, COUNT(*) AS value FROM corpus_doc, json_each(corpus_doc.entities) AS j GROUP BY 1 ORDER BY 2 DESC LIMIT 14").all(),
+      db.prepare("SELECT issuer AS label, COUNT(*) AS value, SUM(chunk_count) AS passages FROM corpus_doc GROUP BY 1 ORDER BY 2 DESC").all(),
+    ]);
+    if (!issuers.results?.length) return [];
+    const TYPE = { "master-direction": "Master Directions", "master-circular": "Master Circulars", amendment: "Amendments", draft: "Drafts", notification: "Notifications", circular: "Circulars", publication: "Publications" };
+    return [
+      { id: "corpus_docs_by_year", label: "Source corpus: documents by year of issue", group: "Knowledge base", kind: "series", chart: "bar", unit: "documents", rows: years.results.filter((r) => /^\d{4}$/.test(r.label)).map((r) => ({ label: r.label, value: r.value })) },
+      { id: "corpus_docs_by_type", label: "Source corpus: documents by type", group: "Knowledge base", kind: "category", unit: "documents", rows: types.results.map((r) => ({ label: TYPE[r.label] || r.label, value: r.value })) },
+      { id: "corpus_docs_by_entity", label: "Source corpus: documents per institution type", group: "Knowledge base", kind: "category", unit: "documents", rows: entities.results.map((r) => ({ label: r.label, value: r.value })) },
+      { id: "corpus_docs_by_issuer", label: "Source corpus: documents per organisation", group: "Knowledge base", kind: "category", unit: "documents", rows: issuers.results.map((r) => ({ label: r.label, value: r.value })) },
+    ];
+  } catch {
+    return [];
+  }
+}
+
+export async function buildMetrics({ repo, kb, evalResult, days, db = null }) {
   const since = Date.now() - days * 86400000;
   const base = {
     range: { days, since: new Date(since).toISOString() },
@@ -57,6 +81,13 @@ export async function buildMetrics({ repo, kb, evalResult, days }) {
       const docCounts = {};
       for (const row of m.docs) for (const id of String(row.cited_docs).split(",")) if (id) docCounts[id] = (docCounts[id] || 0) + 1;
       const shortName = new Map(kb.docs.map((d) => [d.id, d.short]));
+      const missing = Object.keys(docCounts).filter((id) => !shortName.has(id)).slice(0, 20);
+      if (db && missing.length) {
+        try {
+          const r = await db.prepare(`SELECT id, short FROM corpus_doc WHERE id IN (${missing.map((_, i) => `?${i + 1}`).join(", ")})`).bind(...missing).all();
+          for (const row of r.results || []) shortName.set(row.id, row.short);
+        } catch { /* ids shown as-is */ }
+      }
       usage = {
         questions: t.questions || 0,
         visitors: t.visitors || 0,
@@ -77,6 +108,7 @@ export async function buildMetrics({ repo, kb, evalResult, days }) {
       usageDatasets = [
         { id: "questions_by_day", label: "Questions per day", group: "Usage", kind: "series", unit: "questions", rows: m.daily.map((d) => ({ label: d.day, value: d.questions })) },
         { id: "answered_by_day", label: "Answered vs not covered, per day", group: "Usage", kind: "stacked", unit: "questions", series: ["answered", "no_answer"], rows: m.daily.map((d) => ({ label: d.day, values: { answered: d.answered, no_answer: d.no_answer } })) },
+        { id: "answer_rate_by_day", label: "Answer rate per day", group: "Quality (live)", kind: "series", unit: "%", rows: m.daily.map((d) => ({ label: d.day, value: d.questions ? Math.round((d.answered / d.questions) * 100) : null })) },
         { id: "latency_by_day", label: "Average answer latency per day", group: "Performance", kind: "series", unit: "ms", rows: m.daily.map((d) => ({ label: d.day, value: d.avg_latency })) },
         { id: "status_breakdown", label: "Answer outcomes", group: "Quality (live)", kind: "category", unit: "questions", rows: m.byStatus.map((r) => ({ label: HUMAN[r.status] || r.status, value: r.n })) },
         { id: "no_answer_reasons", label: "Why questions went unanswered", group: "Quality (live)", kind: "category", unit: "questions", rows: m.byReason.filter((r) => r.reason !== "answered").map((r) => ({ label: HUMAN[r.reason] || r.reason, value: r.n })) },
@@ -89,5 +121,5 @@ export async function buildMetrics({ repo, kb, evalResult, days }) {
   } else {
     usage = { unavailable: true };
   }
-  return { ...base, usage, datasets: [...usageDatasets, ...evalDatasets(evalResult), ...kbDatasets(kb)] };
+  return { ...base, usage, datasets: [...usageDatasets, ...evalDatasets(evalResult), ...kbDatasets(kb), ...(await corpusDatasets(db))] };
 }

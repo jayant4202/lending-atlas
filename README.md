@@ -2,23 +2,25 @@
 
 **An AI co-pilot for teams building lending and payments products at Indian banks, NBFCs and fintechs.**
 
-Lending Atlas answers questions from product managers, engineers, business and data analysts, and operations and compliance teams about RBI rules on digital lending, gold loans, cards, prepaid instruments, credit lines on UPI, IRAC and provisioning, co-lending, payment aggregators, authentication and failed-transaction TATs. Every point in an answer is cited to the **verified** RBI paragraph it comes from: only text checked against the regulator can be cited, enforced in code. **If the verified sources don't cover a question, it says so instead of guessing.**
+Lending Atlas answers questions from product managers, engineers, business and data analysts, and operations and compliance teams about RBI rules on digital lending, gold loans, cards, prepaid instruments, credit lines on UPI, IRAC and provisioning, co-lending, payment aggregators, authentication and failed-transaction TATs. Every point in an answer is quoted from a source and cited to its paragraph: a human-verified curated layer, plus (since 1.2.0) a full-text corpus of 1,780 RBI Master Directions, Master Circulars, amendments and notifications quoted word for word and labelled as automated. Evidence levels are enforced in code. **If the verified sources don't cover a question, it says so instead of guessing.**
 
 - **Live demo:** https://lending-atlas.apps.jayantgoswami.com (one free question per visitor per week)
 - **Case study:** https://jayantgoswami.com/case-studies/lending-atlas
-- **Status:** v1.1.0, prototype. Live AI generation is built but **off**. Answers are assembled from verbatim source sentences, so they cost nothing and cannot hallucinate.
+- **Status:** v1.2.0, prototype. Live AI generation is built but **off**. Answers are assembled from verbatim source sentences, so they cost nothing and cannot hallucinate.
 
 ## What it does
 
 | Feature | How |
 |---|---|
-| Ask by typing or voice | Text box, or the browser's own speech recognition (`en-IN`); no audio reaches the server |
+| Ask by typing or voice | Text box, or the browser's own speech recognition (`en-IN`), with a listening animation; no audio reaches the server |
+| Chats | The Ask tab keeps several chats in your browser: follow up in plain words ("what about NBFCs?"), rename, delete, return later with context. Follow-ups steer retrieval only, so they never add claims |
+| Question meter | "Questions asked X · Y left this week" under each question box |
 | Grounded, structured answers | Bulleted points per sub-question, each with a numbered citation and a source-match label; only verified sources are cited |
 | Citations UX | Hover or focus a citation to see document, section, paragraph reference, issue date and verification date; click to open the source |
 | No-guess boundaries | Out-of-scope, low-confidence, advice-seeking and injection attempts get a clear "won't guess" answer with the nearest sources |
 | Home | The assistant plus a glance at the dashboard (four KPIs, two charts) |
 | Dashboard | Multi-coloured KPI tiles and charts with plain-language captions: usage, answer rate, "not covered" rate, feedback, latency, offline eval, KB coverage. Build your own charts and KPIs; export to PDF |
-| Sources | Every verified RBI publication; each card opens it on the RBI website |
+| Sources | Curated and corpus documents in one list: search plus filters for organisation, institution type, credit product, document type, status and year; each card opens the publisher's page |
 | Status | A services × status / metrics matrix, including a canary question through the full maker–checker workflow |
 | How it works, How to use | A selectable, playable view of the answer workflow; a five-step interactive guide |
 | Footer pages | About, Disclaimer, Privacy, Licence and Version history, each in the same tab |
@@ -33,11 +35,12 @@ Browser (static UI, CSP self-only)
 API gateway Worker ── routing, security headers, tracing, rate limit, weekly pass, idempotency, cache, logging
    │  service bus (JSON contracts, spans, timeouts)
    ▼
-Orchestrator: planner (query) → policy (RBAC) → retriever (BM25 + vectors, RRF) → reranker
+Orchestrator: planner (query) → policy (RBAC) → corpus agent (D1 FTS5) → retriever (BM25 + vectors + FTS, RRF) → reranker
               → no-guess gate → maker (composer | generator*) → checker (verifier) → presenter
    │
    ├── Knowledge index (compiled at build time from kb/*.md: chunks, BM25 postings, hashed vectors)
    └── D1: request_log · query_log (masked + AES-GCM) · feedback · usage_pass · idempotency · counter
+           corpus_doc · corpus_text · corpus_fts · corpus_term (full-text source corpus)
                                                                    * generator is off by default
 ```
 
@@ -101,4 +104,4 @@ npm run lighthouse
 
 Information only. It isn't legal, regulatory, compliance or financial advice, and the knowledge base is a point-in-time snapshot. Always verify at the cited source. Lending Atlas isn't affiliated with or endorsed by the Reserve Bank of India.
 
-Code: [MIT](LICENSE). Regulatory text is quoted from public RBI publications for reference. See [SOURCES.md](SOURCES.md).
+Code: **proprietary, all rights reserved.** It is not free software and may not be copied, modified, distributed or used without the creator's explicit written, paid permission. See [LICENSE](LICENSE). Regulatory text is quoted from public RBI publications for reference. See [SOURCES.md](SOURCES.md).

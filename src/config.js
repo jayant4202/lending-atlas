@@ -58,6 +58,17 @@ export function loadConfig(env = {}) {
     // floor to public documents (KB_MIN_EVIDENCE), so weaker text never reaches the index.
     citeMinEvidence: oneOf(env.CITE_MIN_EVIDENCE, ["sourced", "tested"], "sourced"),
     staleAfterDays: int(env.KB_STALE_DAYS, 120, 7, 3650),
+    // Source corpus (D1 full-text search over every indexed regulator / network document).
+    corpusEnabled: bool(env.CORPUS_ENABLED, true),
+    corpusTopK: int(env.CORPUS_TOP_K, 8, 1, 40), // 8 keeps a two-part question under ~6 ms CPU (Workers free plan: 10 ms)
+    corpusMinHits: int(env.CORPUS_MIN_HITS, 6, 1, 40),
+    corpusTimeoutMs: int(env.CORPUS_TIMEOUT_MS, 1500, 200, 10000),
+    // Chat: how many earlier turns a follow-up may lean on, and how big each may be.
+    chatContextTurns: int(env.CHAT_CONTEXT_TURNS, 3, 0, 10),
+    chatMaxChats: int(env.CHAT_MAX_CHATS, 20, 1, 100),
+    chatMaxTurns: int(env.CHAT_MAX_TURNS, 30, 2, 200),
+    sourcesPageSize: int(env.SOURCES_PAGE_SIZE, 25, 5, 100),
+    sourcesCacheSeconds: int(env.SOURCES_CACHE_SECONDS, 600, 0, 86400),
     answerCacheSeconds: int(env.ANSWER_CACHE_SECONDS, 3600, 0, 86400 * 7),
 
     // Live generation (LLM maker). OFF by default: answers are extractive and need no model call.
@@ -116,6 +127,8 @@ export function publicConfig(cfg, kb, version = null) {
     turnstileSiteKey: cfg.requireTurnstile ? cfg.turnstileSiteKey : "",
     client: { timeoutMs: cfg.clientTimeoutMs },
     examples: cfg.examples,
+    chat: { contextTurns: cfg.chatContextTurns, maxChats: cfg.chatMaxChats, maxTurns: cfg.chatMaxTurns },
+    corpus: { enabled: cfg.corpusEnabled },
     kb: kb ? { version: kb.version, docs: kb.stats.docs, chunks: kb.stats.chunks, oldestVerified: kb.stats.oldestVerified } : null,
   };
 }

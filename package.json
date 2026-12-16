@@ -1,10 +1,10 @@
 {
   "name": "lending-atlas",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Grounded, cited answers on Indian lending and payments regulation and infrastructure, for PMs, engineers, analysts and operations teams.",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=22.5"
   },
@@ -13,7 +13,7 @@
     "build:kb": "node scripts/build-kb.mjs",
     "eval": "node scripts/eval.mjs",
     "test": "npm run test:unit",
-    "test:unit": "node scripts/build-kb.mjs && node --test --test-reporter=spec \"tests/unit/*.test.mjs\"",
+    "test:unit": "node scripts/build-kb.mjs && node scripts/eval.mjs && node --test --test-reporter=spec \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test",
     "test:live": "playwright test -c playwright.live.config.js",
     "test:all": "npm run test:unit && npm run test:e2e",
@@ -25,6 +25,10 @@
     "smoke": "bash scripts/smoke.sh https://lending-atlas.apps.jayantgoswami.com",
     "db:migrate:local": "wrangler d1 migrations apply lending-atlas --local",
     "db:migrate:remote": "wrangler d1 migrations apply lending-atlas --remote",
+    "corpus:crawl": "node scripts/corpus/crawl.mjs rbi-md && node scripts/corpus/crawl.mjs rbi-notif 12000 13800",
+    "corpus:build": "node scripts/corpus/build.mjs",
+    "corpus:load:local": "node scripts/corpus/load.mjs --local",
+    "corpus:load:remote": "node scripts/corpus/load.mjs --remote --yes",
     "deploy": "wrangler d1 migrations apply lending-atlas --remote && wrangler deploy",
     "deploy:ci": "wrangler d1 migrations apply lending-atlas --remote && wrangler deploy"
   },

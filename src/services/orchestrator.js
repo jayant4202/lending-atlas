@@ -9,6 +9,10 @@
 // workflow is allowed to say "not in the knowledge base" instead of answering. See
 // docs/engineering/AGENTIC-WORKFLOWS.md for the sequence diagram and failure handling.
 
+import { overlayKb } from "./index.js";
+import { entityIn } from "./corpus.js";
+import { INJECTION } from "./query.js";
+
 const LABEL = { high: 0.75, medium: 0.55 };
 
 export function confidenceLabel(score) {
@@ -23,12 +27,70 @@ const NO_ANSWER_MESSAGE = {
   advice: "Lending Atlas explains rules and infrastructure; it doesn't recommend specific products or give financial or investment advice. Ask about the rules that apply instead, for example \u201cWhat rules apply to credit card closure?\u201d",
 };
 
-export async function runAnswerWorkflow({ bus, kb, cfg, role, q }) {
-  const docById = new Map(kb.docs.map((d) => [d.id, d]));
-  const analysis = await bus.call("query", "analyze", { q, maxChars: cfg.maxQueryChars, maxSubQuestions: cfg.maxSubQuestions });
-  if (!analysis.ok) return { invalid: true, code: analysis.code, message: analysis.message };
+// Follow-up cues: a short question that leans on the previous one ("what about NBFCs?", "and for
+// gold loans?", "is it the same for them?"). Resolution is deterministic: the previous question is
+// appended for retrieval only; the answer is still extractive and checked, so context can widen
+// what is searched but never adds an uncited claim.
+const FOLLOW_UP = /^(and|also|but|so|then|what about|how about|what if|same|is it|is that|are they|does it|does that|do they|can it|can they|for)\b|\b(it|its|this|that|these|those|they|them|their|same|above|previous|earlier)\b/i;
+export function isFollowUp(analysis, context) {
+  if (!context?.length) return false;
+  const words = analysis.masked.split(/\s+/).length;
+  return (words <= 10 && FOLLOW_UP.test(analysis.masked)) || analysis.domainHits === 0 || (words <= 4 && !analysis.isQuestion);
+}
 
-  const base = { query: analysis.masked, kbVersion: kb.version, mode: "extractive" };
+export async function runAnswerWorkflow({ bus, kb, cfg, role, q, context = [] }) {
+  let analysis = await bus.call("query", "analyze", { q, maxChars: cfg.maxQueryChars, maxSubQuestions: cfg.maxSubQuestions });
+  if (!analysis.ok) return { invalid: true, code: analysis.code, message: analysis.message };
+  let resolvedQuery;
+  let contextQuery;
+  // Earlier turns pass the same input guard as the question: an injection attempt is never used as context.
+  context = context.filter((t) => !INJECTION.test(t.q));
+  if (isFollowUp(analysis, context)) {
+    const prev = context[context.length - 1].q;
+    // One combined question: separators removed so the planner can't split the earlier topic off.
+    let joined = `${prev} ${analysis.masked}`.replace(/[?;\n]+/g, " ").replace(/\b(and also|also)\b/gi, " ");
+    const merged = await bus.call("query", "analyze", { q: joined, maxChars: cfg.maxQueryChars * 2 + 1, maxSubQuestions: 1 });
+    if (merged.ok) {
+      resolvedQuery = `${analysis.masked} (following on from: ${prev})`;
+      contextQuery = joined.replace(/\s+/g, " ").trim().slice(-(cfg.maxQueryChars * 2));
+      // The follow-up's own words are the focus: they steer ranking and which lines are quoted.
+      const own = new Set(analysis.subQueries.flatMap((s) => s.groups.map((g) => g.t)));
+      for (const g of merged.subQueries[0].groups) if (own.has(g.t)) g.focus = true;
+      // A follow-up that names another institution type replaces the earlier one ("And for banks?" after NBFCs).
+      if (entityIn(analysis.masked)) {
+        const mg = merged.subQueries[0];
+        mg.groups = mg.groups.filter((g) => own.has(g.t) || !entityIn(g.w || g.t));
+        joined = joined.split(/\s+/).filter((w) => !entityIn(w) || entityIn(w) === entityIn(analysis.masked)).join(" ");
+      }
+      merged.subQueries[0].searchText = joined; // full-text search sees the whole resolved question
+      merged.subQueries[0].text = analysis.masked;
+      analysis = { ...analysis, subQueries: merged.subQueries, domainHits: merged.domainHits, injection: analysis.injection || merged.injection, advice: analysis.advice };
+    }
+  }
+
+  // Corpus agent: full-text search over every indexed source document in D1. The services that read
+  // the index are re-pointed at a request-local view (curated + found passages). If D1 is slow or
+  // down the answer falls back to the curated index alone.
+  const external = analysis.subQueries.map(() => []);
+  let corpusUsed = false;
+  if (bus.has("corpus") && !(analysis.injection && analysis.domainHits === 0) && !analysis.advice) {
+    try {
+      const found = await bus.call("corpus", "search", { subs: analysis.subQueries }, { timeoutMs: cfg.corpusTimeoutMs });
+      if (found.chunks.length) {
+        kb = overlayKb(kb, found);
+        bus.rebind(kb);
+        found.perSub.forEach((ids, i) => { external[i] = ids.map((id) => kb.corpusIdx.get(id)).filter((x) => x != null); });
+        corpusUsed = true;
+      }
+    } catch { /* curated index only */ }
+  }
+  const docById = new Map(kb.docs.map((d) => [d.id, d]));
+  for (const sub of analysis.subQueries) {
+    sub.entity = entityIn(sub.text);
+    for (const g of sub.groups) if (entityIn(g.w || g.t)) g.entityTerm = true;
+  }
+
+  const base = { query: analysis.masked, kbVersion: kb.version.replace(/\+corpus$/, ""), mode: "extractive", resolvedQuery, contextQuery, contextUsed: Boolean(resolvedQuery), corpusUsed };
   const notices = [];
   if (analysis.piiFound) notices.push("Personal details such as phone, account, card or PAN numbers were removed from your question before it was processed or stored.");
 
@@ -46,8 +108,8 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q }) {
   const usage = { input_tokens: 0, output_tokens: 0 };
   let mode = "extractive";
 
-  for (const sub of analysis.subQueries) {
-    const { candidates } = await bus.call("retrieval", "search", { sub, allowedAccess, topK: cfg.retrievalTopK, rrfK: cfg.rrfK });
+  for (const [si, sub] of analysis.subQueries.entries()) {
+    const { candidates } = await bus.call("retrieval", "search", { sub, allowedAccess, topK: cfg.retrievalTopK, rrfK: cfg.rrfK, external: external[si] });
     const { ranked } = await bus.call("rerank", "rerank", { sub, candidates, topN: cfg.rerankTopN });
     ranked.forEach((r) => relatedIdx.push(r.idx));
     const top = ranked[0];
@@ -109,8 +171,8 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q }) {
       citeNo.set(idx, citations.length + 1);
       citations.push({
         n: citations.length + 1, chunkId: c.id, docId: d.id, title: d.title, short: d.short, issuer: d.issuer, docType: d.docType,
-        section: c.heading, paras: c.ref, docRef: d.ref, url: d.url, issued: d.issued, updated: d.updated, status: d.status,
-        evidence: c.evidence, lastVerified: d.lastVerified, snippet: c.lines.slice(0, 2).join(" "),
+        section: c.heading, paras: c.ref, docRef: d.ref, url: d.url, issued: d.issued, updated: d.updated, status: d.status, withdrawnOn: d.withdrawnOn || undefined, replacedBy: d.replacedBy || undefined,
+        evidence: c.evidence, lastVerified: d.lastVerified, snippet: c.lines.slice(0, 2).join(" "), corpus: Boolean(d.corpus), verification: d.verification,
       });
     }
     return citeNo.get(idx);
@@ -134,6 +196,9 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q }) {
   if (levels.includes("uncertain")) notices.push("Points marked “uncertain” are summaries or industry practice that were not checked line by line against the regulator's text this release. Verify them at the source before relying on them.");
   if (analysis.timeSensitive && status !== "no_answer") notices.push(`This knowledge base is a point-in-time snapshot (sources verified up to ${kb.stats.oldestVerified} or later). Check the linked source for changes since then.`);
   const stale = citations.filter((c) => (Date.now() - Date.parse(c.lastVerified + "T00:00:00Z")) / 86400000 > cfg.staleAfterDays);
+  const withdrawn = citations.filter((c) => c.status === "withdrawn");
+  if (withdrawn.length) notices.push(`Withdrawn by the publisher, shown for reference only: ${withdrawn.map((c) => c.short).join(", ")}. Check the source for what replaced it.`);
+  if (citations.some((c) => c.corpus)) notices.push("Some passages come from the full source corpus: text is quoted word for word from the publisher's page by an automated pipeline, with the paragraph reference shown. Open the source to read it in context.");
   if (stale.length) notices.push(`Some cited sources were last verified more than ${cfg.staleAfterDays} days ago: ${stale.map((c) => c.short).join(", ")}.`);
   if (citations.some((c) => c.issued < "2025-11-28" && c.issuer === "Reserve Bank of India" && c.docType === "circular")) notices.push("Some cited circulars predate RBI's November 28, 2025 consolidation into entity-wise Master Directions; paragraph numbers may have moved.");
 

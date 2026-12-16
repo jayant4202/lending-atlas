@@ -2,6 +2,36 @@
 
 All notable changes to Lending Atlas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Detailed per-release notes, including rollback, are in [docs/engineering/VERSION-HISTORY.md](docs/engineering/VERSION-HISTORY.md).
 
+## [1.2.0] - 2026-12-16
+
+Full-text RBI corpus, chats with follow-ups, better Sources search, and fixes for the failed 1.1.0 post-deploy checks. Live generation stays off.
+
+### Added
+- **Source corpus (full text):** RBI Master Directions, Master Circulars, amendment directions and notifications are crawled, parsed into verbatim, paragraph-numbered passages and stored in D1 with an FTS5 index (`migrations/0002_corpus.sql`, `scripts/corpus/`). A **corpus agent** joins retrieval as a third leg (BM25 + hashed vectors + FTS5, fused with RRF); the maker–checker pipeline is unchanged, so answers still quote only source text. Current build: 1,780 documents (466 master directions, 448 amendments, 771 notifications, 95 master circulars); 1,394 in force are searchable, 386 withdrawn are listed only. Each distinct passage is stored once: 21,115 searchable passages.
+- **Chats on the Ask tab:** several chats per browser; rename, delete, start new, return to older ones with their context. Follow-ups ("what about NBFCs?") are resolved against the earlier question for retrieval only; the answer is still extractive and checked, and shows a *follow-up* badge. Chats stay in `localStorage` (`la-chats`), masked by the server. Home keeps its single-question assistant.
+- **Sources search:** server-side `GET /api/sources` with text search and facets (organisation, institution type, credit product, document type, status, year), counts per facet, paging; withdrawn documents are marked.
+- **Question meter** under both question boxes: "Questions asked X · Y left this week".
+- **Mic animation** while listening (rings and level bars, faster while speech is heard; still for reduced motion).
+- **Charts:** eight validated hues plus a hatch texture for categories 9–16, colours fixed per category (not rank); 7-day moving average on daily lines; one-line trend insight; KPI deltas and sparklines.
+- Config: `CORPUS_ENABLED`, `CORPUS_TOP_K`, `CORPUS_TIMEOUT_MS`, `CHAT_CONTEXT_TURNS`, `CHAT_MAX_CHATS`, `CHAT_MAX_TURNS`, `SOURCES_PAGE_SIZE`, `SOURCES_CACHE_SECONDS`; corpus tooling `CORPUS_CACHE_DIR`, `CORPUS_OUT_DIR`, `CORPUS_MAX_LINES`, `CORPUS_DELAY_MS`, `CORPUS_NODE`, `CORPUS_MIN_HITS`, `CORPUS_INDEX_WITHDRAWN`, `CORPUS_MIN_SENTENCE_WORDS`, `CORPUS_COMMON_SHARE`, `CORPUS_D1_DAILY_ROWS`, `CORPUS_APP_RESERVE_ROWS`, `CORPUS_REMOTE_MAX_ROWS`, `CORPUS_ROWS_PER_TEXT`. npm scripts `corpus:crawl`, `corpus:build`, `corpus:load:local`, `corpus:load:remote`.
+
+### Changed
+- **Built for the free plan.** Corpus storage and search were redesigned before release so that loading and running it never needs a paid Cloudflare plan:
+  - each distinct passage stored once with every place it appears (`corpus_text`), no secondary indexes, 32,000-byte FTS pages, withdrawn text not stored, and table fragments and letter sign-offs dropped at build. A full load is about 195,000 rows written (the old layout: about 800,000 for the same crawl), so **3 daily runs**;
+  - the loader asks D1 for its own 24-hour write count, keeps 15,000 rows for the live app, writes whole documents newest first, and measures real cost after the first run;
+  - the corpus agent runs strict queries first (every concept, then the most common dropped), so a broad question reads hundreds of index entries instead of 25,000; `CORPUS_TOP_K` 8 keeps Worker CPU at 5.9 ms p95 (free limit 10 ms).
+- **Licence:** proprietary. No copying, modification, hosting or use without the creator's explicit written, paid permission (LICENSE, README, Licence page, `package.json`).
+- **Disclaimer and copy** no longer single out one organisation; the knowledge base is described as regulatory and industry documentation.
+- The site's Version history page no longer links detailed release notes.
+- Digital Lending Directions 2025 (curated) marked **withdrawn** on 2025-12-04 (consolidated into the entity-wise Credit Facilities directions, confirmed on the RBI page); still retrievable with a notice, ranked below in-force text.
+- Home shows two charts: questions per day and corpus documents per institution type (falls back to documents per product until the corpus is loaded).
+
+### Fixed
+- **1.1.0 production smoke failed:** `VISITOR_HASH_KEY` and `PII_KEYRING` were set as Workers Builds *build* variables, which the running Worker can't read, so production failed closed (503). They must be runtime secrets (SETUP → Secrets).
+- **1.1.0 CI failed:** gitleaks flagged the fixed test key, and the unit job ran the tests before the git-ignored generated index (`src/generated/`) existed. The old fixture value is allowlisted (`.gitleaks.toml`) and replaced, and `npm run test:unit` now builds the index and runs the eval first.
+- Grey bars after the seventh category on Home and Dashboard.
+- Break-test findings (details in ISSUES): follow-ups lost the earlier topic; an unrelated passage that only named the institution type outranked the answer; a follow-up naming a new institution type kept the old one; prompt injection in chat context wasn't screened; "Deleted vide …" placeholder lines could be quoted; duplicate notification copies of Master Directions; empty notification pages counted as failures; Sources search didn't rank title matches first; Dashboard heading order (axe); CSP blocked an inline style on the meter.
+
 ## [1.1.0] - 2026-12-16
 
 Redesign and owner feedback on 1.0. Live generation stays off.

@@ -65,19 +65,44 @@ The custom domain is declared in `wrangler.jsonc` (`routes` → `lending-atlas.a
 
 ## Secrets
 
-Set each one yourself. The command prompts for the value, so it never appears in shell history or chat.
+> **Runtime secrets, not build variables.** Workers Builds → *Build variables* are visible only while `npm run build` runs; the deployed Worker never sees them. `VISITOR_HASH_KEY` and `PII_KEYRING` must be **runtime secrets** on the Worker. Setting them as build variables is what broke the 1.1.0 production smoke (ISSUES, 1.2.0): `/api/health` then reports *Usage limits: VISITOR_HASH_KEY is not set*.
 
-```bash
-npx wrangler secret put VISITOR_HASH_KEY
-```
+### Step by step: `VISITOR_HASH_KEY` and `PII_KEYRING` (owner)
 
-Required in production. Use 32 random bytes, e.g. from `openssl rand -base64 32`. Without it, questions are paused (fail closed) and Status shows *Usage limits* as down.
+You set these yourself; nobody else (and no assistant) should see the values. Have your password manager open before you start.
 
-```bash
-npx wrangler secret put PII_KEYRING
-```
+1. **Generate the two values on your own machine**, one at a time, and save each in your password manager straight away (entry names: "Lending Atlas VISITOR_HASH_KEY", "Lending Atlas PII_KEYRING"):
+   - Visitor key, 32 random bytes:
+     ```bash
+     openssl rand -base64 32
+     ```
+   - PII keyring, a JSON object holding one 32-byte key:
+     ```bash
+     printf '{"current":"k1","keys":{"k1":"%s"}}\n' "$(openssl rand -base64 32)"
+     ```
+   Keep the keyring safe: if it is lost, encrypted copies of past questions can't be read again (masked copies stay readable). Clear your terminal afterwards.
+2. **Add them as secrets on the Worker.** Either way works; choose one.
+   - *Dashboard:* Cloudflare → **Workers & Pages** → **lending-atlas** → **Settings** → **Variables and Secrets** → **+ Add** → Type **Secret** → Variable name `VISITOR_HASH_KEY` → paste the value → **Deploy**. Repeat for `PII_KEYRING`. Each save creates a new version of the live Worker with the secret; no code redeploy is needed.
+   - *Command line, from this repository's folder* (it prompts for the value, so it stays out of shell history):
+     ```bash
+     npx wrangler secret put VISITOR_HASH_KEY
+     ```
+     ```bash
+     npx wrangler secret put PII_KEYRING
+     ```
+3. **Delete the build-variable copies.** Cloudflare → Workers & Pages → lending-atlas → **Settings** → **Build** → **Build variables** → remove `VISITOR_HASH_KEY` and `PII_KEYRING` → Save. They do nothing there and are one more place a secret could leak (for example in build logs).
+4. **Check it took effect** (read-only, safe to run any time):
+   ```bash
+   curl -s https://lending-atlas.apps.jayantgoswami.com/api/health | grep -o '"id":"quota"[^}]*'
+   ```
+   Expect `"status":"operational"` and "… questions per visitor every 7 days". Status on the site shows *Usage limits* as operational, and asking a question on Home returns an answer instead of "questions are paused".
+5. **Re-run the production smoke test:** GitHub → jayant4202/lending-atlas → **Actions** → **Production smoke test** → **Run workflow** (branch `lending-atlas-main`). It must be green.
 
-Recommended. JSON of the form `{"current":"k1","keys":{"k1":"<base64 of 32 random bytes>"}}`. Encrypts the original question at rest. Without it only the masked question is stored.
+Things to know:
+- Secrets stay in place across deploys; you don't set them again for each release.
+- **Don't change `VISITOR_HASH_KEY` casually.** Every visitor's question allowance is keyed on it, so a new value resets all weekly counts.
+- **Rotating `PII_KEYRING`:** add a new key and point `current` at it, keeping the old one, e.g. `{"current":"k2","keys":{"k1":"<old>","k2":"<new>"}}`. New questions use `k2`; old ones stay readable. Remove `k1` only after retention (`LOG_RETENTION_DAYS`, 30 days) has purged everything encrypted with it.
+- Without `VISITOR_HASH_KEY`, production pauses questions (fails closed). Without `PII_KEYRING`, only the masked question is stored.
 
 Only when needed:
 
@@ -185,6 +210,69 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `EVAL_VERBOSE` | (unset) | Print every golden-set case |
 | `EVAL_MIN_PASS` | 0.9 | Build fails below this golden-set pass rate, below 100% faithfulness, or on any leak |
 | `WORKERS_CI_COMMIT_SHA` / `GITHUB_SHA` / `CF_PAGES_COMMIT_SHA` | set by CI | Build commit reported by `/api/health`. Accepted only if it is a 7–40 character hex SHA; otherwise the build uses `git rev-parse HEAD`, then `local` |
+
+### Source corpus and chats (1.2.0)
+
+| Variable | Default | Range | Production | Notes |
+|---|---|---|---|---|
+| `CORPUS_ENABLED` | true | boolean | same | Kill switch for the corpus agent, corpus Sources entries and the Status line. Off = curated index only |
+| `CORPUS_TOP_K` | 8 | 1–40 | same | Passages the corpus agent hands to retrieval per sub-question. 8 keeps a two-part question at about 6 ms CPU (measured p95; Workers free plan allows 10 ms). Raise only on Workers Paid |
+| `CORPUS_MIN_HITS` | 6 | 1–40 | same | The corpus agent stops relaxing its query once a query finds this many passages |
+| `CORPUS_TIMEOUT_MS` | 1500 | 200–10000 | same | Corpus search deadline; on timeout the answer uses the curated index |
+| `CHAT_CONTEXT_TURNS` | 3 | 0–10 | same | Earlier questions the browser sends with a follow-up; 0 disables follow-ups |
+| `CHAT_MAX_CHATS` | 20 | 1–100 | same | Chats kept per browser (oldest dropped) |
+| `CHAT_MAX_TURNS` | 30 | 2–200 | same | Questions kept per chat |
+| `SOURCES_PAGE_SIZE` | 25 | 5–100 | same | Sources page size |
+| `SOURCES_CACHE_SECONDS` | 600 | 0–86400 | same | Per-isolate cache of the merged catalogue (curated + corpus) |
+
+Corpus tooling (run on your machine, not in the Worker):
+
+| Variable | Default | Notes |
+|---|---|---|
+| `CORPUS_CACHE_DIR` | `.corpus-cache` | Downloaded pages (git-ignored) |
+| `CORPUS_OUT_DIR` | `corpus-build` | Build output: `docs.json`, `chunks.ndjson`, `terms.json`, `report.json`, `load.sql`, `load-ledger.json` (git-ignored) |
+| `CORPUS_DELAY_MS` | 1200 (min 500) | Pause between requests to the publisher (politeness) |
+| `CORPUS_UA` | `Mozilla/5.0 (compatible; LendingAtlasKB/1.2; +site URL)` | User agent sent to publishers; keep it identifying |
+| `CORPUS_MAX_LINES` | 8 (2–40) | Lines per passage |
+| `CORPUS_INDEX_WITHDRAWN` | false | Index the text of withdrawn documents too. Off: they're listed (title, link, status) but their text isn't stored, since search never cites them (saves 8,384 passages) |
+| `CORPUS_MIN_SENTENCE_WORDS` | 5 (0–20) | A passage is kept only if one line has this many words; drops table fragments (month grids, district lists) that outranked real rules. 0 keeps everything |
+| `CORPUS_COMMON_SHARE` | 0.02 | Words in more than this share of passages (and more than 50) go into `corpus_term` |
+| `CORPUS_D1_DAILY_ROWS` | 100000 | D1 rows written a day on your plan (free plan: 100,000 per account) |
+| `CORPUS_APP_RESERVE_ROWS` | 15000 | Rows a remote load always leaves for the live app (question log, quota, feedback). Today's app traffic writes about 600 a day |
+| `CORPUS_REMOTE_MAX_ROWS` | 85000 | Upper bound for one remote load |
+| `CORPUS_ROWS_PER_TEXT` | 9 (1–50) | Estimated rows written per new passage, until a production run measures it (stored in the ledger) |
+| `CORPUS_NODE` | `node` | Node binary the loader uses to run wrangler |
+
+## Source corpus: build and load
+
+```bash
+npm run corpus:crawl
+```
+
+```bash
+npm run corpus:build
+```
+
+```bash
+npm run corpus:load:local
+```
+
+For production, after the 1.2.0 deploy has applied migration `0002_corpus.sql`, run this yourself once a day until it says "fully loaded" (it writes to the production D1, so it needs your Cloudflare login, and it refuses without `--yes`):
+
+```bash
+npm run corpus:load:remote
+```
+
+**Free plan only, by design.** Nothing here needs a paid plan, and a run never goes over D1's free daily write allowance:
+
+- Before writing, the loader asks D1 how many rows were written in the last 24 hours (`wrangler d1 info`, read-only). It uses only what is left after `CORPUS_APP_RESERVE_ROWS` (15,000) for the live app, at most `CORPUS_REMOTE_MAX_ROWS` (85,000). If D1 can't be asked, it falls back to its own ledger and a 50,000 cap.
+- D1's figure is a rolling 24 hours, so run each load **at least 24 hours after the previous one**. A run sooner simply loads less.
+- Whole documents only, newest first. A document's row is written after all its passages, so a part-loaded corpus never shows a document with missing text. Unloaded documents just aren't in answers yet, and the curated index answers as before.
+- After its first production run the loader measures real rows per passage from D1 and uses that next time.
+
+Plan for the 2026-12-16 build (estimate at 9 rows per passage): 21,115 passages to load (withdrawn-only text and table fragments skipped), about 195,000 rows, so **3 daily runs** (day 1: the newest 740 documents). Local measurement says 8.65 rows per passage. Storage: about 70 MB, inside the free plan's 500 MB per database. Reads: a question reads at most a few hundred index entries (strict query first), inside the free 5 million a day. Later refreshes write only what changed (a repeat load of the same build writes 0 rows).
+
+If a limit is ever hit anyway: D1 rejects further writes until 00:00 UTC. Questions still answer (reads continue); the question log and quota may fail to record, and quota fails closed. Stop loading for the day; nothing needs a paid plan.
 
 ## Enabling live generation
 

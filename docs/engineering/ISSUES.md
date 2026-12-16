@@ -14,6 +14,14 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 6 | S3 | No `package-lock.json` in the first release (prepared on a machine without npm) | CI uses `npm install`, so dependency versions can drift within ranges | Commit the lockfile from the first CI run's `package-lock` artifact or a local `npm install` (v1.0.1) |
 | 7 | L | The KB is a point-in-time snapshot (verified 2026-12-15) | New RBI directions aren't reflected until added | Monthly review in OPERATIONS; stale warnings after 120 days |
 | 9 | S3 | Since 1.1.0 only verified (`sourced`) text is cited. Ten documents are excluded: 5 RBI overviews (consolidation 2025, floating-rate EMI reset 2023, forex cards and LRS, Integrated Ombudsman 2021, KFS 2024) and 5 infrastructure and editorial explainers (LOS/LMS/ledger, refunds and reversals, fraud monitoring, integrations and SDKs, credit-products playbook) | Questions on those topics, LOS/LMS or duplicate payments now get "not covered by verified sources" | Verify each against the primary source and add paragraph references (ROADMAP v1.2). The owner asked for this trade-off: only verified sources may be cited |
+| 11 | L | Corpus answers are quoted word for word by an automated pipeline; the passage choice is the retriever's, not a reviewer's | A verbatim but less relevant passage can be shown | Notice on every corpus answer, paragraph link, checker; corpus golden set (ROADMAP Next) |
+| 12 | S3 | Two **simultaneous** POSTs with the same `Idempotency-Key` both run (the stored response is written after the first finishes) | Both count against the visitor's questions. The UI can't send two at once (it blocks while a question is in flight) | Atomic reservation row before running (ROADMAP Next) |
+| 13 | L | NPCI circulars are not in the corpus: npci.org.in returns 403 to automated requests and publishes PDFs | Payments-network questions rely on the RBI layer | ROADMAP Next, approach to agree with the owner |
+| 14 | L | In local dev without `VISITOR_HASH_KEY`, each Worker reload makes a new ephemeral key, so the question meter resets | Dev only; production refuses to run without the key | Set a dev key in `.dev.vars` to keep counts across reloads |
+| 15 | L | "What are the KYC requirements for V-CIP?" cites the Rural co-operative banks direction: the strict query finds 6 passages and the commercial-bank wording differs slightly, so it isn't among them. The quoted text is correct for that entity | Answer names the right rule under another entity's direction | Plan: when no entity is named and the top hit isn't for the default entity, run one extra strict query restricted to its documents (v1.3) |
+| 16 | L | "Can they get new loans?" (after wilful defaulters) cites the right paragraph but quotes its opening lines: "new loans" and "additional credit facility" share no words, so the extractive composer can't pick the line | Visitor must open the paragraph | Plan: credit-facility synonyms in the planner (v1.3) |
+| 17 | L | Rows written per passage on production D1 are estimated (9, measured locally at 8.65); D1's own counter is read after the first production run and used from then on | A first run could under- or over-shoot its 85,000 target by roughly 10% (still under 100,000 with the 15,000 reserve) | Loader measures and stores the real figure; check the line "measured: … per passage" after day 1 |
+| 18 | L | Health and Status read the corpus catalogue's passage count (about 1,800 rows read per health call) and show per-document passages (29,855), not distinct (21,115) | Cosmetic; 1,800 rows per call is far inside 5 million a day | Cache the figure per isolate (v1.3) |
 | 10 | L | Firefox's Playwright browser crashes ("Page crashed") when `getByLabel` on the Home question box is followed by an axe scan. Not reproducible in a normal Firefox | Test-only | The Home test uses the `#q` selector; a comment in `tests/e2e/app.spec.js` points here. Re-check when Playwright's Firefox is updated |
 
 ## Resolved during v1.0.0 development
@@ -40,10 +48,36 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | Lighthouse performance 0.76–0.85 on Home and Dashboard | Layout shift from the test banner and late-loading data | Test note is a fixed corner chip; reserved heights for KPI, chart and list areas. Now 1.0 |
 | Build commit could be any CI string | Environment value not validated | Accepted only as a hex SHA, with a git fallback |
 
+## Resolved during v1.2.0 development
+
+| Issue | Cause | Fix |
+|---|---|---|
+| A full corpus load needed about 800,000 D1 rows written (8 days of the free plan) | One row, two indexes and an FTS entry per per-document passage, though most passages repeat across entity-wise directions; withdrawn and table text loaded too | Distinct passages stored once (`corpus_text` with refs), no secondary indexes, 32,000-byte FTS pages, withdrawn text not stored, table fragments dropped: about 195,000 rows, 3 daily runs |
+| A broad question would read up to 25,068 FTS matches (free plan: 5 million rows read a day) and took 126 ms | The corpus query ORed every word, and BM25 ranking scores every match | Strict-first query plan with `corpus_term` document frequencies: at most a few hundred matches, 13 ms p95 in-process |
+| FTS5 index corrupted at full corpus size during tuning | `pgsz 65536` (64 KB index pages) fails FTS5's integrity check | 32,000; unit test guards it. Never reached any database outside local tests |
+| "What are the priority sector lending targets?" returned no answer | Table fragments ("October / November / December") and letter sign-offs under matching headings outranked the rule text | Build drops passages without a 5-word line (`CORPUS_MIN_SENTENCE_WORDS`) and sign-off lines; now answered from the PSL direction |
+| Editorial notes ("Inserted with effect from … vide …") quoted as rules | Not covered by the placeholder filter | Dropped at build with the placeholders |
+| Worker CPU for a two-part question was 9 ms (free limit 10 ms) | 12 corpus passages per sub-question indexed per request | `CORPUS_TOP_K` 8: p95 5.9 ms, same answers on every test set |
+| 1.1.0 production smoke failed (questions 503 `quota_unavailable`) | `VISITOR_HASH_KEY` and `PII_KEYRING` were set as Workers Builds build variables, which the running Worker never sees; production fails closed without the visitor key | Owner sets them as runtime secrets (`npx wrangler secret put …` or Settings → Variables and Secrets → Secret) and deletes the build variables. SETUP → Secrets now says so explicitly |
+| 1.1.0 CI failed | gitleaks matched the fixed test key in `tests/helpers/gateway.mjs`; the unit job imported `src/generated/` (git-ignored, so absent on a fresh checkout) | New fixture value, old one allowlisted in `.gitleaks.toml` (exact value only); `test:unit` runs `build-kb` and `eval` before the tests |
+| "What about NBFCs?" quoted an unrelated NBFC paragraph | The planner split the combined question at "?", keeping only the follow-up; stop words reached the FTS query; the entity preference was a hard sort | Separators removed before planning; stop words dropped; entity preference is a bounded 30% boost; follow-up words are focus terms in rerank and composer |
+| A follow-up naming another institution type kept the earlier one | Both entity words stayed in the combined query | A newly named entity replaces the earlier one; "banks" maps to Commercial Banks |
+| Chained follow-ups lost the topic | The browser sent the raw follow-up as context | Server returns `contextQuery`; the browser stores it per turn and sends it next time |
+| Prompt injection in chat context wasn't screened | The injection guard ran on the question only | Context entries matching the guard are dropped |
+| "Deleted vide …" placeholder lines quoted as answers | Kept by the parser | Filtered at build |
+| 350 duplicate documents | The notification viewer also serves Master Directions under the same id | Notification copy skipped when the Master Direction exists |
+| Empty notification ids counted as parse failures | Ids with no published notice render an empty template | Counted as skipped |
+| Sources search listed non-matching titles first | Sort ignored the query | Title matches first, then curated-first / newest |
+| Home showed one chart on a fresh database | The corpus chart had no rows before the corpus load | Falls back to documents per product |
+| Dashboard Lighthouse accessibility 0.98 | `h1` followed by chart `h3`s | Visually hidden section `h2`s |
+| Question meter fill didn't render | CSP (correctly) blocks inline `style` attributes | Width set through CSSOM |
+| Two `$` signs collapsed to one in `app.js` during development | A patch script used `String.replace` with a `$$` replacement string | Patches use `split/join`; caught by the browser check before release |
+| Sticky chat composer was see-through | Transparent background | Opaque surface colour |
+
 ## Incidents
 
 | Date | What happened | Cause | Fix | Prevention |
 |---|---|---|---|---|
 | 2026-12-15 | First Workers Builds deploy failed at `wrangler d1 migrations apply` (`code: 7404`, database not found). Nothing went live; no data affected | `wrangler.jsonc` still had the placeholder `database_id` (open issue 8) | Set `database_id` to the production database `lending-atlas` (`b44c6f15-…`), which already existed and was empty | Go-live steps in OPERATIONS.md list the database id before the first push; issue 8 closed |
 
-None (not yet deployed).
+| 2026-12-16 | After the 1.1.0 push, the production smoke and CI workflows failed (runs 49642658163, 49642658130). The site loaded, but questions returned 503 | Runtime secrets missing (set as build variables), and two CI test issues | See "Resolved during v1.2.0" | SETUP states which secrets are runtime secrets; the smoke test's message names the missing secret |

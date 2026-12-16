@@ -41,6 +41,14 @@ Set in the dashboard (Settings → Variables and Secrets) or in `wrangler.jsonc`
 | `VOICE_INPUT=false` | Hides the microphone button |
 | `REQUIRE_TURNSTILE=true` | Adds bot protection during abuse (needs the site key and secret) |
 
+### Corpus kill switch (1.2.0)
+
+| Switch | Effect |
+|---|---|
+| `CORPUS_ENABLED=false` | Corpus agent off; answers, Sources and Status use the curated index only. No data is deleted |
+| `CORPUS_TOP_K=1` / `CORPUS_TIMEOUT_MS=200` | Shrinks the corpus leg without turning it off |
+| `CHAT_CONTEXT_TURNS=0` | Follow-ups are answered as standalone questions |
+
 ## 4. What a rollback does not undo
 
 | Not undone | Why | What to do |
@@ -51,6 +59,9 @@ Set in the dashboard (Settings → Variables and Secrets) or in `wrangler.jsonc`
 | Dashboard settings (variables changed in the UI, custom domain, WAF, bot settings) | Not versioned with code | Re-check them after a rollback; a `wrangler deploy` resets `vars` to `wrangler.jsonc` |
 | Edge-cached answers | Cache key includes the KB version, so a rolled-back KB uses its own keys | Set `ANSWER_CACHE_SECONDS=0` if in doubt |
 | Visitors' weekly passes | Used questions stay used | Reset individually if a bad release burned them ([OPERATIONS.md](OPERATIONS.md#common-tasks)) |
+
+- **Corpus tables (1.2.0):** migration `0002_corpus.sql` only adds tables; older versions ignore them. Removing them is a separate, deliberate step (`DROP TABLE corpus_fts; DROP TABLE corpus_text; DROP TABLE corpus_term; DROP TABLE corpus_doc; DELETE FROM d1_migrations WHERE name = '0002_corpus.sql';`), not part of a rollback.
+- **Saved chats (1.2.0):** live in visitors' browsers (`la-chats`); a rollback leaves them in place and older versions ignore them.
 
 ## 5. Verify the rollback
 

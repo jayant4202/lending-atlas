@@ -43,6 +43,48 @@ Each release re-checks a sample of at least 5 `sourced` statements against rbi.o
 |---|---|---|---|---|
 | 1.0.0 | All `sourced` sections of the 11 RBI documents (initial verification, above) | All kept statements | Statements unsupported by verbatim text were removed or relabelled uncertain before release. When the build began enforcing references, two more sections were fixed: TAT circular "Grievance escalation" relabelled uncertain (the 2019 circular predates RB-IOS 2021); KFS "Definition" relabelled uncertain; penal charges "Core rule" given para 3(i)/(iv)/(vi) after re-reading | Items listed in the table above |
 
+### Spot-check, v1.2.0 (2026-12-16): source corpus
+
+**Method.** 12 passages drawn at random (fixed seed, one per document) from the 66,382-passage build; each document's page fetched live from rbi.org.in and parsed with the same parser; every quoted line searched for in the live text; status (withdrawn watermark) and reference compared.
+
+| Document | Passage | Lines found verbatim | Status | Reference |
+|---|---|---|---|---|
+| Banks – Interest Rates on Advances (`rbi-md-13149`) | para 1–2 | 2/2 | in-force | match |
+| Online submission of Form A2: Removal of limits on amount of remittance (`rbi-notif-13724`) | — | 8/8 | in-force | match |
+| Currency Chest operations on March 31, 2026 (`rbi-notif-13341`) | — | 8/8 | in-force | match |
+| (Payments Banks - Classification, Valuation, and Operation of Investment Portfolio) Amendm (`rbi-notif-13452`) | — | 8/8 | in-force | match |
+| SFBs – Responsible Business Conduct (`rbi-notif-13108`) | para 163 | 1/1 | in-force | match |
+| (Local Area Banks – Credit Risk Management) Second Amendment Directions, 2026 (`rbi-notif-13422`) | — | 8/8 | in-force | match |
+| SFBs – Credit Risk Management (`rbi-md-13121`) | para 32–38 | 8/8 | in-force | match |
+| RRBs – Interest Rate on Deposits (`rbi-md-13054`) | para 4 | 1/1 | in-force | match |
+| (Rural Co-operative Banks - Responsible Business Conduct) Fourth Amendment Directions, 202 (`rbi-notif-13670`) | — | 8/8 | in-force | match |
+| Banks – Credit Cards and Debit Cards: Issuance and Conduct (`rbi-notif-13155`) | para 97 (contd.) | 8/8 | in-force | match |
+| CICs – Managing Risks in Outsourcing (`rbi-md-12925`) | para 61 (contd.) | 8/8 | in-force | match |
+| Reporting under Foreign Exchange Management Act, 1999 – Returns pertaining to External Com (`rbi-notif-13345`) | — | 8/8 | in-force | match |
+
+**Result.** 12 / 12 passages verbatim, status and reference correct on all. **Corrected:** none needed in the text. **Found:** titles in the corpus come from the RBI index page, which differs slightly from the page heading on 5 of 12 (cosmetic, ROADMAP debt). Earlier in the cycle the curated Digital Lending Directions 2025 were confirmed **withdrawn** on the RBI page (2025-12-04) and marked so. **Not verified:** whether the retriever picks the best passage for every question; that is measured by the corpus question sets in TESTING, not by this check.
+
+### Spot-check, v1.2.0 rebuild (2026-12-16): distinct-passage layout
+
+**Method.** Same as above, on the final build (21,115 distinct searchable passages after table fragments, sign-offs and amendment notes were dropped): 12 passages at random (fixed seed 20261216, one per document), live page fetched from rbi.org.in, every line searched in the live text, status and reference compared.
+
+| Document | Passage | Lines found verbatim | Status | Reference |
+|---|---|---|---|---|
+| Rural co-op banks – Resolution of Stressed Assets (`rbi-md-12992`) | para 33 (contd.) | 1/1 | in-force | match |
+| Master Circular – Housing Finance for UCBs (`rbi-notif-12826`) | para 4.2 | 8/8 | withdrawn | match |
+| Payments Banks – Supervisory Returns (`rbi-md-13620`) | — | 8/8 | in-force | match |
+| Master Circular – Prudential norms on IRAC (`rbi-notif-12171`) | para 5.4 | 8/8 | withdrawn | match |
+| SFBs – Prudential Norms on Capital Adequacy (`rbi-md-13127`) | para 168 | 8/8 | in-force | match |
+| Master Circular – Detection and Impounding of Counterfeit Notes (`rbi-notif-12053`) | para 12 (contd.) | 8/8 | withdrawn | match |
+| AIFIs – Prudential Norms on Capital Adequacy (`rbi-md-12983`) | para 1 (contd.) | 8/8 | in-force | match |
+| NBFCs – Acceptance of Public Deposits (`rbi-md-12958`) | para 46 | 1/1 | in-force | match |
+| Cyber Resilience and Digital Payment Security Controls for non-bank PSOs (`rbi-notif-12715`) | para 17 | 5/5 | in-force | match |
+| Banks – Concentration Risk Management (`rbi-md-13152`) | para 116 (contd.) | 3/3 | in-force | match |
+| Relief/Savings Bonds (`rbi-md-11322`) | para 1–7 | 8/8 | in-force | match |
+| Payments Banks – Internal Audit Function (`rbi-md-13622`) | para 1–2 | 2/2 | in-force | match |
+
+**Result.** 12 / 12 verbatim, status and reference correct on all. **Corrected before this check:** editorial amendment notes ("Inserted with effect from … vide …", 1,011 lines) were being quoted as if they were rules (found by the adversarial set); they are now dropped at build like the "Deleted vide" placeholders. **Not verified:** titles still differ cosmetically from the page heading on 6 of 12 (index-page titles, ROADMAP debt); the 3 withdrawn samples are listed but not searchable, as designed.
+
 ## Re-verification triggers
 
 - A document's `last_verified` date is older than `KB_STALE_DAYS` (120 days). The build warns and Status shows it.

@@ -2,6 +2,7 @@
 // Used by GET /api/health (status page, smoke tests, CI deploy wait) and kept cheap: no model calls.
 
 import { runAnswerWorkflow } from "./orchestrator.js";
+import { makeCorpusService } from "./corpus.js";
 
 const CANARY = { q: "When does a term loan become an NPA?", expectDoc: "rbi-irac-commercial-banks-2025" };
 
@@ -24,7 +25,7 @@ export async function runHealth({ kb, cfg, repo, env, build, evalResult, makeBus
 
   // End-to-end canary through the real agent pipeline (retrieval → rerank → maker → checker).
   const canary = await timed(async () => {
-    const bus = makeBus();
+    const bus = makeBus({ corpus: false }); // the canary pins the curated index, so its expected source is stable
     const a = await runAnswerWorkflow({ bus, kb, cfg: { ...cfg, generationEnabled: false }, role: "public", q: CANARY.q });
     if (a.status === "no_answer" || !a.citations.some((c) => c.docId === CANARY.expectDoc)) throw new Error("canary question was not answered from the expected source");
     return a.steps;
@@ -38,6 +39,12 @@ export async function runHealth({ kb, cfg, repo, env, build, evalResult, makeBus
   add("database", "Database (D1)", db.ok ? (db.ms > 1500 ? "degraded" : "operational") : "down", db.ms ?? 0, db.ok ? "Read check passed" : db.error);
   const quotaStatus = !cfg.quotaEnabled ? "operational" : !db.ok ? "down" : cfg.hasVisitorKey || cfg.environment !== "production" ? "operational" : "down";
   add("quota", "Usage limits", quotaStatus, db.ms ?? 0, !db.ok ? "Questions are paused while limits can't be checked (fails closed)" : !cfg.hasVisitorKey && cfg.environment === "production" ? "VISITOR_HASH_KEY is not set, so questions are paused (fails closed)" : `${cfg.questionsPerSession} question${cfg.questionsPerSession === 1 ? "" : "s"} per visitor every ${cfg.quotaWindowDays} days`);
+  if (cfg.corpusEnabled) {
+    const cs = db.ok ? await timed(() => makeCorpusService(env.DB, cfg).stats()) : { ok: false, error: "no database" };
+    const n = cs.ok ? cs.detail : null;
+    add("corpus", "Source corpus (full-text)", !cs.ok ? "degraded" : n.docs ? "operational" : "disabled", cs.ms ?? 0,
+      !cs.ok ? "Corpus search unavailable; answers use the curated index only" : n.docs ? `${n.docs} documents (${n.inForce} in force), ${n.chunks} passages, fetched up to ${n.verifiedOn}` : "Corpus not loaded yet; answers use the curated index only");
+  } else add("corpus", "Source corpus (full-text)", "disabled", 0, "Turned off by the operator (CORPUS_ENABLED)");
   add("feedback", "Feedback and analytics", db.ok ? "operational" : "degraded", db.ms ?? 0, db.ok ? "Logging and metrics available" : "Answers still work; feedback and metrics are paused");
   const genOn = cfg.generationEnabled && cfg.hasAnthropicKey;
   add("generation", "Live AI generation", genOn ? "operational" : "disabled", 0, genOn ? `Model ${cfg.model}` : "Off by design: answers are assembled from verified sources, with no model call");

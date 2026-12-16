@@ -41,7 +41,7 @@ const EVIDENCE_RANK = { uncertain: 0, sourced: 1, tested: 2 };
 // their owners and are not filtered. Default "sourced": checked against the regulator's text.
 const MIN_EVIDENCE = ["sourced", "tested"].includes(env.KB_MIN_EVIDENCE) ? env.KB_MIN_EVIDENCE : "sourced";
 const ACCESS = new Set(["public", "internal"]);
-const STATUS = new Set(["in-force", "superseded", "draft"]);
+const STATUS = new Set(["in-force", "superseded", "withdrawn", "draft"]);
 const REQUIRED = ["id", "title", "issuer", "doc_type", "issued", "status", "products", "topics", "access", "owner", "region", "evidence", "last_verified"];
 
 function clampInt(v, d, min, max) {
@@ -144,6 +144,7 @@ export function buildIndex({ includeRestricted = INCLUDE_RESTRICTED, now = new D
       const doc = {
         id: meta.id, title: meta.title, short: meta.short || meta.title, issuer: meta.issuer, docType: meta.doc_type,
         ref: meta.ref || "", issued: meta.issued, updated: meta.updated || "", status: meta.status,
+        withdrawnOn: meta.withdrawn_on || "", replacedBy: meta.replaced_by || "",
         url: meta.url || `${SOURCE_BASE}${relative(ROOT, file).split(sep).join("/")}`, products: meta.products, topics: meta.topics,
         appliesTo: meta.applies_to || [], access: meta.access, owner: meta.owner, region: meta.region,
         evidence: meta.evidence, lastVerified: meta.last_verified, sections: sections.length, chunks: 0,

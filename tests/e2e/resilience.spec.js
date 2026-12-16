@@ -8,8 +8,8 @@ test.beforeEach(async ({ page }, testInfo) => { await freshVisitor(page, testInf
 async function askWith(page, status, body, headers = {}) {
   await page.route("**/api/ask", (route) => route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) }));
   await page.goto("/");
-  await page.getByLabel("Your question").fill("When does a term loan become an NPA?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator("#q").fill("When does a term loan become an NPA?");
+  await page.locator("#ask-btn").click();
   return page.getByRole("alert");
 }
 
@@ -18,7 +18,7 @@ test("weekly limit: clear message with the reopening time and no retry button", 
   await expect(alert).toContainText("You've used this week's free question");
   await expect(alert).toContainText("You can ask again from");
   await expect(alert.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeDisabled();
+  await expect(page.locator("#ask-btn")).toBeDisabled();
   await expect(page.locator("#quota")).toContainText("used this week's free");
 });
 
@@ -35,8 +35,8 @@ test("service outage: names the problem, shows a reference and offers retry", as
 test("network failure and timeout show connection messages", async ({ page }) => {
   await page.route("**/api/ask", (route) => route.abort("failed"));
   await page.goto("/");
-  await page.getByLabel("Your question").fill("What is an NPA?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator("#q").fill("What is an NPA?");
+  await page.locator("#ask-btn").click();
   await expect(page.getByRole("alert")).toContainText(/Couldn't reach Lending Atlas|offline/);
 });
 
@@ -49,8 +49,8 @@ test("retry reuses the same Idempotency-Key", async ({ page }) => {
     return route.continue();
   });
   await page.goto("/");
-  await page.getByLabel("Your question").fill("What is an NPA?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator("#q").fill("What is an NPA?");
+  await page.locator("#ask-btn").click();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("article", { name: "Answer" })).toBeVisible();
   expect(keys.length).toBe(2);

@@ -12,6 +12,7 @@ import { sha256Hex } from "./lib/pii-helpers.js";
 import { normalize } from "./lib/text.js";
 import { visitorHash, resolveSubjects, checkApiRate, verifyTurnstile } from "./lib/identity.js";
 import { buildBus } from "./services/index.js";
+import { loadCatalogue, querySources } from "./services/sources.js";
 import { runAnswerWorkflow } from "./services/orchestrator.js";
 import { makeQuotaService, QuotaError } from "./services/quota.js";
 import { buildMetrics } from "./services/metrics.js";
@@ -126,6 +127,12 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
       }, 200, { "cache-control": "public, max-age=300" });
     }
 
+    case "sources": {
+      if (!allow("GET")) break;
+      const docs = await loadCatalogue({ kb: KB, env, cfg });
+      return json(querySources({ docs, params: url.searchParams, pageSize: cfg.sourcesPageSize }), 200, { "cache-control": "public, max-age=120" });
+    }
+
     case "quota": {
       if (!allow("GET")) break;
       const { subjects, setCookie } = await resolveSubjects(request, env, cfg);
@@ -136,7 +143,7 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     case "metrics": {
       if (!allow("GET")) break;
       const days = Math.min(90, Math.max(1, Number.parseInt(url.searchParams.get("days") || "7", 10) || 7));
-      return json(await buildMetrics({ repo, kb: KB, evalResult: EVAL, days }), 200, { "cache-control": "private, max-age=30" });
+      return json(await buildMetrics({ repo, kb: KB, evalResult: EVAL, days, db: cfg.corpusEnabled && repo.available ? env.DB : null }), 200, { "cache-control": "private, max-age=30" });
     }
 
     case "ask":
@@ -173,6 +180,13 @@ async function ask(request, url, env, ctx, cfg, repo, trace, state, makeBus) {
   const q = typeof body.value.q === "string" ? body.value.q.trim() : "";
   if (!q) return problem(400, "empty_query", "Type or say a question first.");
   if (q.length > cfg.maxQueryChars) return problem(400, "query_too_long", `Please keep questions under ${cfg.maxQueryChars} characters.`);
+  // Chat context: earlier questions in the same chat, sent by the browser (the server keeps no chat
+  // history). Validated, capped and PII-masked like the question itself; it only widens retrieval.
+  const rawCtx = body.value.context;
+  if (rawCtx != null && (!Array.isArray(rawCtx) || rawCtx.length > 20 || rawCtx.some((t) => !t || typeof t.q !== "string" || t.q.length > cfg.maxQueryChars * 2))) {
+    return problem(400, "bad_context", "Chat context must be a short list of earlier questions.");
+  }
+  const context = (rawCtx || []).slice(-cfg.chatContextTurns).map((t) => ({ q: redactPII(t.q.replace(/[\u0000-\u001f\u007f]+/g, " ").trim()) })).filter((t) => t.q);
 
   const quota = makeQuotaService(repo, cfg);
   const { subjects, setCookie } = await resolveSubjects(request, env, cfg);
@@ -216,7 +230,7 @@ async function ask(request, url, env, ctx, cfg, repo, trace, state, makeBus) {
   const role = resolveRole(request, env);
   const masked = redactPII(q);
   const cacheKey = cfg.answerCacheSeconds > 0 && role === "public" && !cfg.generationEnabled
-    ? new Request(`https://cache.lending-atlas.internal/answer/${KB.version}/${await sha256Hex(normalize(masked))}`)
+    ? new Request(`https://cache.lending-atlas.internal/answer/${KB.version}/${await sha256Hex(normalize(masked) + (context.length ? `|ctx|${normalize(context.at(-1).q)}` : ""))}`)
     : null;
   const cache = typeof caches !== "undefined" ? caches.default : null;
 
@@ -236,7 +250,7 @@ async function ask(request, url, env, ctx, cfg, repo, trace, state, makeBus) {
     // to the free extractive path. Per-visitor spend is bounded by the weekly question quota.
     const allowGeneration = cfg.generationEnabled && cfg.hasAnthropicKey ? await reserveGeneration(repo, cfg) : false;
     try {
-      answer = await runAnswerWorkflow({ bus: makeBus({ allowGeneration }), kb: KB, cfg, role, q });
+      answer = await runAnswerWorkflow({ bus: makeBus({ allowGeneration }), kb: KB, cfg, role, q, context });
     } catch (e) {
       await quota.refund({ subjects });
       throw e;

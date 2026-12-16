@@ -2,7 +2,9 @@
 //   - Keyword leg: BM25 over the inverted index (exact terms, reference numbers, acronyms).
 //   - Semantic leg: cosine similarity on hashed n-gram vectors (no model call, deterministic, free).
 //     Model embeddings (Workers AI + Vectorize) are on the roadmap; they slot in behind search().
-//   - Fusion: Reciprocal Rank Fusion, so neither leg's raw score scale dominates.
+//   - Corpus leg: when the source corpus is on, D1 full-text (FTS5 BM25) results for the question
+//     arrive ranked as `external` and fuse as a third leg (services/corpus.js).
+//   - Fusion: Reciprocal Rank Fusion, so no leg's raw score scale dominates.
 //   - Access control and freshness filters are applied BEFORE scoring (pre-filter), so a chunk the
 //     caller cannot read is never a candidate.
 
@@ -54,7 +56,7 @@ export function makeRetrievalService(kb) {
      * @param {{ sub: object, allowedAccess: string[], topK: number, rrfK: number, includeSuperseded?: boolean }} p
      * @returns {{ candidates: Array<{idx:number, bm25:number, vec:number, rrf:number, bm25Rank:number|null, vecRank:number|null}>, provider: string }}
      */
-    async search({ sub, allowedAccess, topK, rrfK, includeSuperseded = false }) {
+    async search({ sub, allowedAccess, topK, rrfK, includeSuperseded = false, external = [] }) {
       const access = new Set(allowedAccess);
       const allowed = (idx) => {
         const c = kb.chunks[idx];
@@ -62,18 +64,20 @@ export function makeRetrievalService(kb) {
       };
       const kw = ranked(bm25(sub.terms, allowed));
       const sem = ranked(vectorScores(sub.terms, allowed));
+      const fts = external.filter((idx) => kb.chunks[idx] && allowed(idx)).map((idx, i) => [idx, 1 / (i + 1)]);
       const fused = new Map();
       const add = (list, key) => list.slice(0, topK * 3).forEach(([idx, score], rank) => {
-        const e = fused.get(idx) || { idx, bm25: 0, vec: 0, rrf: 0, bm25Rank: null, vecRank: null };
+        const e = fused.get(idx) || { idx, bm25: 0, vec: 0, fts: 0, rrf: 0, bm25Rank: null, vecRank: null, ftsRank: null };
         e[key] = score;
-        e[key === "bm25" ? "bm25Rank" : "vecRank"] = rank + 1;
+        e[`${key === "bm25" ? "bm25" : key === "vec" ? "vec" : "fts"}Rank`] = rank + 1;
         e.rrf += 1 / (rrfK + rank + 1);
         fused.set(idx, e);
       });
       add(kw, "bm25");
       add(sem, "vec");
+      add(fts, "fts");
       const candidates = [...fused.values()].sort((a, b) => b.rrf - a.rrf).slice(0, topK);
-      return { candidates, provider: "bm25+hashed-vector" };
+      return { candidates, provider: fts.length ? "bm25+hashed-vector+fts5" : "bm25+hashed-vector" };
     },
   };
 }

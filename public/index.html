@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lending Atlas: AI assistant for teams building lending and payments products</title>
-<meta name="description" content="Ask about RBI rules on lending, cards, payments and digital lending. Every point links to the verified RBI paragraph it comes from. If it isn't in the knowledge base, Lending Atlas says so.">
+<meta name="description" content="An AI assistant for teams building lending and payments products. Every point links to the verified paragraph it comes from. If the verified sources don't cover it, Lending Atlas says so.">
 <meta name="theme-color" content="#070b16">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -103,7 +103,7 @@
   <section class="panel" id="panel-home" role="tabpanel" aria-labelledby="tab-home">
     <div class="hero">
       <h1>Know the rule before you build it.</h1>
-      <p class="lede">Ask about RBI rules for lending, cards and payments. Every point links to the verified RBI paragraph it comes from. If the answer isn't in the knowledge base, you'll be told.</p>
+      <p class="lede">Ask about the rules and standards behind lending, cards and payments. Every point links to the verified paragraph it comes from. If the answer isn't in the knowledge base, you'll be told.</p>
     </div>
     <div class="slot" id="slot-home">
       <!-- The assistant lives here on Home and moves to the Ask tab, so its state is shared. -->
@@ -116,6 +116,7 @@
             <span class="counter" id="q-count" aria-live="polite">0 / 400</span>
             <button type="button" class="icon-btn mic" id="mic" aria-pressed="false" aria-label="Ask by voice" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>
+              <span class="mic-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
             </button>
             <button type="submit" class="primary" id="ask-btn" disabled>Ask</button>
           </div>
@@ -125,6 +126,7 @@
           <div class="quota" id="quota" aria-live="polite"></div>
           <div class="voice-status" id="voice-status" aria-live="polite"></div>
         </div>
+        <div class="q-meter" data-meter hidden></div>
         <div class="examples" id="examples" aria-label="Example questions"></div>
         <div id="answer" class="answer-wrap" aria-live="polite"></div>
       </section>
@@ -142,7 +144,52 @@
   <!-- ASK: only the assistant -->
   <section class="panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
     <h1 class="sr">Ask Lending Atlas</h1>
-    <div class="slot" id="slot-ask"></div>
+    <div class="chat" id="chat">
+      <aside class="chat-side" aria-labelledby="chat-side-h">
+        <div class="chat-side-head">
+          <h2 id="chat-side-h">Chats</h2>
+          <button type="button" class="btn primary small" id="chat-new">+ New chat</button>
+        </div>
+        <ul class="chat-list" id="chat-list"></ul>
+        <p class="hint small">Chats stay in this browser only. Questions are stored with personal details removed.</p>
+      </aside>
+      <div class="chat-main">
+        <header class="chat-head">
+          <h2 class="chat-title" id="chat-title">New chat</h2>
+          <form class="chat-rename" id="chat-rename-form" hidden>
+            <label for="chat-rename-input" class="sr">Chat name</label>
+            <input id="chat-rename-input" maxlength="60" autocomplete="off">
+            <button type="submit" class="btn primary small">Save</button>
+            <button type="button" class="btn ghost small" id="chat-rename-cancel">Cancel</button>
+          </form>
+          <div class="chat-actions">
+            <button type="button" class="btn ghost small" id="chat-rename">Rename</button>
+            <button type="button" class="btn ghost small" id="chat-delete">Delete</button>
+          </div>
+        </header>
+        <ol class="chat-thread" id="chat-thread" aria-label="Conversation"></ol>
+        <div class="chat-empty" id="chat-empty">
+          <p>Ask a question, then follow up in plain words, such as “what about NBFCs?” or “and for gold loans?”. Each answer still cites only the sources, so a follow-up never adds anything they don't say.</p>
+          <div class="examples" id="chat-examples" aria-label="Example questions"></div>
+        </div>
+        <form class="ask chat-composer" id="chat-form" autocomplete="off" method="post" action="/api/ask">
+          <label for="chat-q" class="sr">Your question</label>
+          <textarea id="chat-q" name="q" rows="2" maxlength="400" placeholder="Ask a question or a follow-up…" required></textarea>
+          <div class="ask-actions">
+            <span class="counter" id="chat-q-count" aria-live="polite">0 / 400</span>
+            <button type="button" class="icon-btn mic" id="chat-mic" aria-pressed="false" aria-label="Ask by voice" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>
+              <span class="mic-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            </button>
+            <button type="submit" class="primary" id="chat-send" disabled>Ask</button>
+          </div>
+        </form>
+        <div class="meta-row">
+          <div class="voice-status" id="chat-voice-status" aria-live="polite"></div>
+        </div>
+        <div class="q-meter" data-meter hidden></div>
+      </div>
+    </div>
   </section>
 
   <!-- DASHBOARD -->
@@ -163,7 +210,9 @@
       </div>
     </div>
     <div class="print-only print-head" id="print-head"></div>
+    <h2 class="sr">Key figures</h2>
     <div class="kpis" id="kpis"></div>
+    <h2 class="sr">Charts</h2>
     <div class="charts" id="charts"></div>
     <details class="builder no-print" id="builder">
       <summary>Build your own chart or KPI</summary>
@@ -199,14 +248,31 @@
     <div class="panel-head">
       <div>
         <h1>Sources</h1>
-        <p class="lede">Answers cite only these RBI publications, each checked against the regulator's text. Select one to open it on the RBI website.</p>
-      </div>
-      <div class="toolbar">
-        <label for="kb-filter" class="sr">Filter sources</label>
-        <input id="kb-filter" type="search" placeholder="Filter by title, product or topic">
+        <p class="lede">Answers cite only these publications, each quoted from its publisher's own text. Search or filter, then select one to open it at the source.</p>
       </div>
     </div>
+    <form id="kb-filters" class="kb-filters" role="search" aria-label="Search and filter sources">
+      <div class="kb-search">
+        <label for="kb-filter" class="sr">Search sources</label>
+        <input id="kb-filter" name="q" type="search" placeholder="Search title, reference, product or topic" maxlength="100" autocomplete="off">
+      </div>
+      <div class="kb-facets">
+        <label>Organisation <select name="issuer"><option value="">All</option></select></label>
+        <label>Institution type <select name="entity"><option value="">All</option></select></label>
+        <label>Credit product <select name="product"><option value="">All</option></select></label>
+        <label>Document type <select name="type"><option value="">All</option></select></label>
+        <label>Status <select name="status"><option value="">All</option></select></label>
+        <label>Year <select name="year"><option value="">All</option></select></label>
+        <button type="reset" class="btn ghost small" id="kb-reset">Clear filters</button>
+      </div>
+      <p class="kb-count" id="kb-count" role="status" aria-live="polite"></p>
+    </form>
     <div id="kb-list" class="kb-list"></div>
+    <nav class="kb-pager" id="kb-pager" aria-label="Sources pages" hidden>
+      <button type="button" class="btn ghost small" id="kb-prev">← Previous</button>
+      <span id="kb-page"></span>
+      <button type="button" class="btn ghost small" id="kb-next">Next →</button>
+    </nav>
   </section>
 
   <!-- STATUS: a services × status/metrics matrix -->
@@ -235,7 +301,7 @@
     <ol class="pipeline" id="pipeline" aria-label="Answer workflow"></ol>
     <div class="stage-detail" id="stage-detail" aria-live="polite"></div>
     <div class="principles">
-      <article><h2>Verified sources only</h2><p>The knowledge base holds RBI directions and circulars checked against the regulator's text, with paragraph references. Nothing else can be cited.</p></article>
+      <article><h2>Verified sources only</h2><p>The knowledge base holds directions, circulars and guidelines checked against each publisher's own text, with paragraph references. Nothing else can be cited.</p></article>
       <article><h2>No guessing</h2><p>If the best source doesn't cover your question well enough, the assistant says so and points you to the closest sources, instead of inventing an answer.</p></article>
       <article><h2>Maker and checker</h2><p>One step drafts the answer from source sentences. A separate checker verifies every point against its source before you see it.</p></article>
       <article><h2>Private by design</h2><p>Personal details in questions are masked before processing. No accounts, no tracking. One cookie enforces the weekly limit.</p></article>
@@ -258,7 +324,7 @@
   <section class="panel prose" id="page-about" aria-labelledby="about-h" hidden>
     <h1 id="about-h">About Lending Atlas</h1>
     <p>Lending Atlas is an AI assistant for the people who build lending and payments products at banks, NBFCs and fintechs: product managers, engineers, business and data analysts, and operations and compliance teams.</p>
-    <p>It answers questions about RBI rules on digital lending, IRAC and provisioning, gold loans, credit and debit cards, prepaid instruments, credit lines on UPI, co-lending, payment aggregators, authentication and failed-transaction turnaround times. Each point links to the verified paragraph it comes from.</p>
+    <p>It answers questions from a growing knowledge base of verified documents. Today that covers regulatory directions and circulars and payment-network circulars on lending, cards, prepaid instruments, UPI, payment aggregators, authentication, technology and cyber security. Later releases add guidelines and API documentation from companies building in the ecosystem. Each point links to the verified paragraph it comes from.</p>
     <p>It's a prototype built by Jayant Goswami. <a id="repo-link" href="https://github.com/jayant4202/lending-atlas" rel="noopener">Source code and documentation on GitHub</a>.</p>
   </section>
 
@@ -266,9 +332,9 @@
     <h1 id="disclaimer-h">Disclaimer</h1>
     <p>Lending Atlas provides information for general reference only. It isn't legal, regulatory, compliance, tax or financial advice, and it doesn't create any professional relationship.</p>
     <ul>
-      <li><strong>Point-in-time.</strong> The knowledge base is a snapshot of RBI publications as verified on the dates shown with each source. Rules change; the RBI's own website is the authoritative source.</li>
+      <li><strong>Point-in-time.</strong> The knowledge base is a snapshot of published documents (such as regulations, circulars, guidelines and technical documentation) as verified on the dates shown with each source. Documents change; each publisher's own website is the authoritative source.</li>
       <li><strong>Verify before acting.</strong> Open the cited source and confirm the current text before relying on any answer for a product, policy, customer or compliance decision.</li>
-      <li><strong>Not affiliated.</strong> Lending Atlas isn't affiliated with, endorsed by or sponsored by the Reserve Bank of India.</li>
+      <li><strong>Not affiliated.</strong> Lending Atlas isn't affiliated with, endorsed by or sponsored by any regulator, payment system operator, institution or company whose documents it cites.</li>
       <li><strong>No liability.</strong> The prototype is provided as is, without warranties. Its author isn't liable for decisions made using it.</li>
       <li><strong>No personal data.</strong> Ask about rules and systems, not about real people, customers or accounts.</li>
     </ul>
@@ -289,8 +355,9 @@
   <section class="panel prose" id="page-licence" aria-labelledby="licence-h" hidden>
     <h1 id="licence-h">Licence</h1>
     <ul>
-      <li>The source code is released under the MIT licence. See <a href="https://github.com/jayant4202/lending-atlas/blob/lending-atlas-main/LICENSE" rel="noopener">LICENSE</a>.</li>
-      <li>Regulatory content is quoted from public Reserve Bank of India publications for reference, with a link to each source. The RBI's website remains the authoritative text.</li>
+      <li><strong>Proprietary software.</strong> Lending Atlas is © 2026 Jayant Goswami, all rights reserved. It is not free software.</li>
+      <li><strong>No copying without permission.</strong> The software, its code, design and documentation may not be copied, modified, distributed, hosted or used in any other way without the creator's explicit written permission, granted under a paid licence. Viewing the source and using this demo for evaluation don't grant a licence. See <a href="https://github.com/jayant4202/lending-atlas/blob/lending-atlas-main/LICENSE" rel="noopener">LICENSE</a>.</li>
+      <li><strong>Quoted sources.</strong> Documents quoted in answers belong to their publishers and are used for reference, with a link to each source. The publisher's own website remains the authoritative text.</li>
       <li>No third-party fonts, images or scripts are loaded. The logo, icons and background are original.</li>
     </ul>
   </section>
@@ -298,6 +365,17 @@
   <section class="panel prose" id="page-versions" aria-labelledby="versions-h" hidden>
     <h1 id="versions-h">Version history</h1>
     <p id="version-current">The latest release is listed first.</p>
+    <article class="release">
+      <h2>1.2.0 <span class="rel-date">16 Dec 2026</span></h2>
+      <ul>
+        <li>Chats on the Ask tab: ask follow-ups in plain words, rename chats, start new ones and return to older ones with their context. Chats stay in your browser.</li>
+        <li>A much larger source library: RBI Master Directions, Master Circulars, amendments and notifications, quoted word for word with paragraph references.</li>
+        <li>Search and filter sources by organisation, institution type, credit product, document type, status and year.</li>
+        <li>A counter under the question box shows questions asked and left.</li>
+        <li>The microphone animates while it listens.</li>
+        <li>Every chart category has its own colour, with trend lines, 7-day averages and change-over-time figures.</li>
+      </ul>
+    </article>
     <article class="release">
       <h2>1.1.0 <span class="rel-date">16 Dec 2026</span></h2>
       <ul>
@@ -314,7 +392,6 @@
       <h2>1.0.0 <span class="rel-date">15 Dec 2026</span></h2>
       <ul><li>First release: cited answers, dashboard, sources, status and usage limits.</li></ul>
     </article>
-    <p><a href="https://github.com/jayant4202/lending-atlas/blob/lending-atlas-main/docs/engineering/VERSION-HISTORY.md" rel="noopener">Detailed release notes on GitHub</a></p>
   </section>
 </main>
 

@@ -27,13 +27,17 @@ export function makeComposerService(kb) {
       const lines = [];
       ranked.forEach((r, rank) => {
         const c = kb.chunks[r.idx];
+        const entityOk = Boolean(sub.entity && c.entities?.includes(sub.entity));
         c.lines.forEach((text, li) => {
           if (exclude.has(`${r.idx}:${li}`)) return;
-          const set = toks(r.idx, li);
+          const base = toks(r.idx, li);
+          const set = entityOk ? new Set([...base, ...groups.filter((g) => g.entityTerm).map((g) => g.t)]) : base;
           const hits = groups.filter((g) => !g.numeric && covered(g, set)).length;
           const numHit = groups.some((g) => g.numeric && set.has(g.t)) ? 0.15 : 0;
+          const focusN = groups.filter((g) => g.focus).length;
+          const focusHit = focusN ? (groups.filter((g) => g.focus && (set.has(g.t) || g.alts.some((alt) => alt.length && alt.every((x) => set.has(x))))).length / focusN) * 0.3 : 0;
           // Relevance of the line, discounted by the chunk's rank and helped by the chunk's own score.
-          const score = (hits / denom + numHit) * (1 - rank * 0.12) + r.score * 0.35;
+          const score = (hits / denom + numHit + focusHit) * (1 - rank * 0.12) + r.score * 0.35;
           lines.push({ idx: r.idx, li, text, hits, score, rank, evidence: c.evidence });
         });
       });

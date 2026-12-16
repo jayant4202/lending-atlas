@@ -1,9 +1,11 @@
 // Dependency-free SVG charts for the dashboard: horizontal bar (categories), line (time series),
 // stacked bar (two series over time) and table. Built with DOM APIs only (no innerHTML), with
 // hover/focus tooltips, a single y-axis, recessive gridlines, direct value labels on bars and a
-// table view for every chart (accessibility + print). Colours come from CSS series tokens in a fixed
-// order: each category in a bar chart takes the next slot (c1…c7) and anything past the seventh folds
-// into a neutral "other" colour, so a hue is never generated or cycled. Every bar carries its value label.
+// table view for every chart (accessibility + print). Colours come from eight validated CSS series
+// tokens (c1…c8, checked for colour-blind separation in both themes). Categories 9–16 reuse the hues
+// with a hatch texture (composite encoding), so every bar is distinct without generating new hues.
+// A category keeps its colour across sorting and filtering: slots follow the label, not the rank.
+// Time series use one colour (one measure) and, from seven points on, a dashed 7-day average line.
 
 const NS = "http://www.w3.org/2000/svg";
 const tick = (label) => (/^\d{4}-\d{2}-\d{2}$/.test(String(label)) ? String(label).slice(5) : String(label).slice(0, 10));
@@ -24,8 +26,18 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
-const SLOTS = 7;
-const slot = (i) => (i < SLOTS ? `c${i + 1}` : "c-other");
+const HUES = 8;
+const slot = (i) => `c${(i % HUES) + 1}`;
+const textured = (i) => i >= HUES;
+/** Slot per label: alphabetical order of the chart's labels, so colour follows the entity. */
+const slotsFor = (labels) => { const order = [...new Set(labels.map(String))].sort((a, b) => a.localeCompare(b)); return (l) => order.indexOf(String(l)); };
+let hatchSeq = 0;
+function hatchDef(svg) {
+  const id = `hatch-${++hatchSeq}`;
+  const p = svgEl("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, svgEl("defs", {}, svg));
+  svgEl("rect", { width: 2.2, height: 6, class: "hatch-stroke" }, p);
+  return id;
+}
 const SERIES_NAME = { answered: "Answered", no_answer: "Not covered" };
 const nice = (s) => SERIES_NAME[s] || String(s).replace(/_/g, " ");
 
@@ -81,12 +93,20 @@ function barChart(box, ds) {
   const plotW = W - labelW - 48;
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": ds.label });
   const tip = tooltip(box);
+  const single = ds.kind === "series"; // one measure over time: one colour
+  const slotOf = slotsFor(rows.map((r) => r.label));
+  let hatch = null;
   rows.forEach((r, i) => {
     const y = pad + i * rowH;
+    const k = single ? 0 : slotOf(r.label);
     const label = r.label.length > 24 ? `${r.label.slice(0, 23)}…` : r.label;
     svgEl("text", { x: labelW - 8, y: y + rowH / 2 + 4, "text-anchor": "end", class: "lbl" }, svg).textContent = label;
     const w = Math.max(2, (r.value / max) * plotW);
-    const bar = svgEl("rect", { x: labelW, y: y + gap, width: w, height: rowH - gap * 2 - 4, rx: 4, class: slot(i) }, svg);
+    const bar = svgEl("rect", { x: labelW, y: y + gap, width: w, height: rowH - gap * 2 - 4, rx: 4, class: slot(k) }, svg);
+    if (textured(k)) {
+      hatch ||= hatchDef(svg);
+      svgEl("rect", { x: labelW, y: y + gap, width: w, height: rowH - gap * 2 - 4, rx: 4, fill: `url(#${hatch})`, "pointer-events": "none" }, svg);
+    }
     bindHover(bar, tip, `${r.label}: ${fmt(r.value, ds.unit)}`);
     svgEl("text", { x: labelW + w + 6, y: y + rowH / 2 + 3, class: "val" }, svg).textContent = fmt(r.value, ds.unit);
   });
@@ -116,6 +136,10 @@ function lineChart(box, ds) {
   const line = rows.map((r, i) => `${i ? "L" : "M"}${x(i)},${y(values[i])}`).join("");
   svgEl("path", { d: `${line}L${x(rows.length - 1)},${y(0)}L${x(0)},${y(0)}Z`, fill: `url(#${gid})` }, svg);
   svgEl("path", { d: line, class: "line" }, svg);
+  if (rows.length >= 7 && rows.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.label)))) { // daily data only
+    const avg = values.map((_, i) => { const w = values.slice(Math.max(0, i - 6), i + 1); return w.reduce((a, b) => a + b, 0) / w.length; });
+    svgEl("path", { d: avg.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(""), class: "line-avg" }, svg);
+  }
   const tip = tooltip(box);
   rows.forEach((r, i) => {
     const dot = svgEl("circle", { cx: x(i), cy: y(values[i]), r: 4, class: "dot" }, svg);
@@ -161,6 +185,19 @@ function stackedChart(box, ds) {
   return svg;
 }
 
+/** One-line insight for a time series: latest week vs the week before (needs 14 points). */
+export function trendLine(ds) {
+  if (ds.kind !== "series" || ds.rows.length < 14) return null;
+  const v = ds.rows.map((r) => Number(r.value) || 0);
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const avg = ds.unit === "%" || ds.unit === "ms";
+  const cur = sum(v.slice(-7)) / (avg ? 7 : 1), prev = sum(v.slice(-14, -7)) / (avg ? 7 : 1);
+  if (!prev && !cur) return null;
+  const pctChange = prev ? Math.round(((cur - prev) / prev) * 100) : null;
+  const dir = cur > prev ? "up" : cur < prev ? "down" : "flat";
+  return `Last 7 days: ${fmt(Math.round(cur), ds.unit)} (${avg ? "average" : "total"}), ${dir === "flat" ? "unchanged" : `${dir}${pctChange != null ? ` ${Math.abs(pctChange)}%` : ""}`} on the 7 days before.`;
+}
+
 export function tableFor(ds) {
   const t = el("table", { class: "data-table" });
   const head = el("tr");
@@ -195,20 +232,24 @@ export function renderChart(ds, { type, title, caption, onRemove } = {}) {
     box.append(el("p", { class: "empty", text: "No data in this period yet." }));
     return card;
   }
-  const kind = type || (ds.kind === "series" ? "line" : ds.kind === "stacked" ? "stacked" : "bar");
+  const kind = type || ds.chart || (ds.kind === "series" ? "line" : ds.kind === "stacked" ? "stacked" : "bar");
   if (kind === "table") {
     box.append(tableFor(ds));
     return card;
   }
   const chart = kind === "line" && ds.kind !== "stacked" ? lineChart(box, ds.kind === "category" ? { ...ds } : ds)
     : ds.kind === "stacked" ? stackedChart(box, ds)
-    : barChart(box, ds.kind === "series" ? { ...ds, rows: ds.rows.slice(-12) } : ds);
+    : barChart(box, ds.kind === "series" && !ds.chart ? { ...ds, rows: ds.rows.slice(-12) } : ds);
   box.prepend(chart);
   if (ds.kind === "stacked") {
     const legend = el("div", { class: "legend" });
     ds.series.forEach((s, i) => legend.append(el("span", {}, el("i", { class: slot(i) }), nice(s))));
     card.append(legend);
+  } else if (chart.querySelector(".line-avg")) {
+    card.append(el("div", { class: "legend" }, el("span", {}, el("i", { class: "c1" }), "Daily"), el("span", {}, el("i", { class: "avg" }), "7-day average")));
   }
+  const trend = trendLine(ds);
+  if (trend) card.append(el("p", { class: "c-trend", text: trend }));
   const details = el("details", {}, el("summary", { text: "Show as table" }), tableFor(ds));
   card.append(details);
   return card;

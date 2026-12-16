@@ -57,7 +57,7 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 
 20 answerable questions: gold loans (LTV, release timeline, plus a two-part LTV and bullet-tenor question), digital lending (DLG cap, pool accounts, cooling-off, app permissions), IRAC (NPA, substandard provisioning, overdraft out of order), cards (closure, billing cycle), PPI limits, payment-aggregator net worth, co-lending retention, credit line on UPI, authentication for card-not-present, failed UPI reversal TAT, and the infrastructure explainers (what an LMS does, preventing duplicate payments). 5 must be refused: two off-topic, one time-sensitive ("repo rate today"), one restricted SOP question asked as the public role, and one prompt injection. Each case names the expected document or refusal reason. Gaps: no golden cases yet for penal charges, refunds and reconciliation, forex cards or KFS (ROADMAP v1.1).
 
-### Unit, service and integration (`tests/unit/`, 63 tests)
+### Unit, service and integration (`tests/unit/`, 76 tests)
 
 | File | Tests | Cases |
 |---|---|---|
@@ -68,7 +68,7 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | `gateway.test.mjs` | 15 | Headers and trace id on every response; ask answers, sets the cookie, logs request and masked question; input and method validation; Idempotency-Key replay without charge; weekly limit 429 with reopening time; off-topic refusal; 503 when D1 is down while reads work; production without `VISITOR_HASH_KEY` fails closed; daily ceiling 503; API rate limit 429; feedback validation; config, KB and metrics read APIs; internal role only with the token; scheduled purge; service failure maps to a named 503 |
 | `ingest.test.mjs` | 5 | Sourced section with a reference passes; without one fails; section can't out-rank its document; source host allow-list; missing metadata and bad dates |
 
-### End-to-end (`tests/e2e/`, 23 tests × 5 profiles)
+### End-to-end (`tests/e2e/`, 24 tests × 5 profiles)
 
 | Spec | Test |
 |---|---|
@@ -96,6 +96,20 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | resilience | Dashboard survives a metrics failure with a clear message |
 | resilience | Security headers and API contracts on the real Worker (cross-site POST refused, generation off) |
 
+#### Added in 1.2.0
+
+| Area | Cases |
+|---|---|
+| Corpus parser (`tests/unit/corpus.test.mjs`) | verbatim lines, paragraph numbers, chapters, refs and dates; footnote markers removed; withdrawn watermark; addressee lines aren't titles; sentence splitting keeps abbreviations and numbered items; compact short titles |
+| Corpus agent | answers only from in-force corpus text, verbatim, with paragraph reference; never cites the withdrawn document; the named institution type wins (default Commercial Banks); DB failure falls back to the curated index and Status shows *degraded*; health reports corpus size |
+| Corpus storage | identical text stored once with every place it appears (refs sorted, stable 52-bit rowid, a change of places changes `rev`); a shared passage is cited from the in-force document for the named institution type, never the withdrawn one; FTS page size stays ≤ 32,768 and the integrity check passes |
+| Chat context | follow-up detection; "And for NBFCs?" resolves to the NBFC document; malformed context → 400 `bad_context`; oversize context → 400; a passage that only names the entity can't outrank the answer; chains keep the topic; a newly named entity replaces the old one |
+| Sources API | one catalogue (curated + corpus), text search, facets that ignore their own filter, paging, SQL-injection string returns nothing and changes nothing, title matches listed first |
+| e2e: chats | follow-up badge and citation, input cleared, meter counts, rename (save, cancel), new chat, switch back, reload persistence, delete, axe |
+| e2e: Home vs Ask | Home keeps its own answer; Ask chats don't replace it |
+| e2e: Sources | search, Clear filters, a product facet narrows the list |
+| Break-test scripts (local, not in CI) | corpus questions (9), multi-turn follow-ups (10), adversarial API inputs (15): context types, PII in context, FTS operators, SQL, prompt injection in question and in context, control characters, empty, wrong type, oversize, drafts, withdrawn |
+
 ### Post-deploy (`scripts/smoke.sh`, `tests/live/`)
 
 Smoke (about 27 checks): health and overall status, build commit, canary, usage limits operational, generation off, trace id, home page, CSP, HSTS, nosniff, Permissions-Policy, static assets, config without secrets, KB without restricted documents, metrics, 404 envelope, cross-site POST 403, wrong content type 415, one real question with the IRAC citation (or 429 if the runner's pass is used), TLS certificate validity. Live browser (3 tests): commit and health, home page and every tab, one question answered.
@@ -109,6 +123,33 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 - Spot-check 5 sourced statements against rbi.org.in ([VERIFICATION.md](VERIFICATION.md#spot-check-per-release)).
 
 ## Part 3: Test results by release
+
+### v1.2.0 (2026-12-16), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**: 25/25, recall@4 1.0, MRR 0.972, answer 1.0, no-answer 1.0, faithfulness 1.0, leaks 0, p95 1.15 ms | `npm run eval`, KB `6a501ec9a11d` (curated index; the canary and eval pin it, so corpus growth can't move them) |
+| KB validation | **Pass**: 12 documents, 63 chunks | `npm run build:kb` |
+| Corpus build | **Pass**: 1,780 documents (1,394 searchable, 386 withdrawn listed only), 29,855 passages, 21,115 distinct searchable, 0 parse failures, 28 empty pages skipped, 84,050 table fragments dropped, 1,763 common-word counts | `npm run corpus:build` |
+| Unit, service, integration | **79 / 79 passed** (was 63) | `npm test` (TZ=UTC) |
+| Corpus load on a real local D1 (wrangler) | **Pass**: migration on a fresh DB; capped day-1 run within 85,000 rows; full load; incremental reload after a rebuild (12,914 passages removed, 9,988 references updated, 211 added); repeat load writes 0 rows; FTS integrity check clean; 1,780 / 21,115 / 1,763 rows | `corpus:load:local` |
+| Free-plan budgets (full corpus, in-process) | **Pass**: Worker CPU excluding D1 I/O p50 3.1 ms, p95 5.9 ms (limit 10 ms) at top-k 8; broad questions match at most 456 passages (was up to 25,068 with the OR query); production plan 3 runs of ≤ 85,000 rows | `cpu`, `reads` scripts, `load --sql-only` |
+| FTS page size | **Found and fixed**: `pgsz 65536` fails FTS5's integrity check at full corpus size; 32,000 passes and still saves about a quarter of index writes. Guarded by a unit test | integrity-check on every candidate |
+| End-to-end | **118 passed, 2 skipped, 0 failed** (24 tests × 5 profiles: Chromium, Firefox, WebKit, Pixel 7, iPhone 14; keyboard-tab test desktop-only by design) | Playwright against `wrangler dev` + local D1 (no corpus loaded, so the fallback path is what e2e covers) |
+| Accessibility (axe, WCAG 2.2 AA) | **0 serious or critical** on every page including the chat | Inside the e2e run |
+| Lighthouse (desktop, local) | Home 0.97 / 1 / 1; Ask 1 / 1 / 1 (CLS 0.015); Dashboard 1 / 1 / 1 after the heading fix (was 0.98, heading-order). First cold Home run 0.88, rerun 0.97 | `lighthouse` CLI against the e2e Worker |
+| Corpus answers (node stand-in, full corpus) | **9 / 9** on target (cooling-off, V-CIP, KYC updation, gold LTV, card billing, SFB capital, IT outsourcing, wilful defaulters, off-topic refused); 8–40 ms | `corpus-e2e` script |
+| Multi-turn follow-ups | **10 / 10** on target across 4 conversations (cooling-off → NBFCs → UCBs; KYC high → medium → NBFCs; gold LTV ≤ 3 lakh → above 5 lakh; wilful defaulters → new loans). Before the fixes: 4 / 10 | `followup-e2e` script |
+| Adversarial API set | **15 / 15** handled (400s for malformed context, PII masked in context, injection refused, no error on FTS operators or SQL) | `break` script |
+| Browser check (dev, full corpus) | chat send, follow-up, clear, rename, persistence, mobile 375 px no overflow; Sources 1,790 entries with facets, XSS string rendered as text; Dashboard colours and trends (30-day range), KPI deltas | Built-in browser on `localhost:8799` |
+| Live spot-check of corpus text | **12 / 12** passages verbatim on the live RBI page; status and reference match on all 12 | VERIFICATION.md |
+| gitleaks, npm audit, Semgrep | **Not run locally** (tools not on this machine); CI runs them on push | CI |
+| Production smoke, live suite, production corpus load | **Not run**: needs the owner's push and secrets fix | After push |
+| Live generation | **Not tested live** (still off) | ISSUES #4 |
+
+#### Defects found this cycle
+
+Follow-up lost its topic; entity-only passage outranked the answer; new entity in a follow-up didn't replace the old one; context injection not screened; "Deleted vide" lines quoted; duplicate notification copies; empty pages as failures; Sources title order; Home showed one chart before the corpus loads; Dashboard heading order; CSP-blocked inline style; `$$` corruption by a patch script; sticky composer see-through. All fixed. Concurrent duplicate POSTs (ISSUES #12) open. Details: [ISSUES.md](ISSUES.md#resolved-during-v120-development).
 
 ### v1.1.0 (2026-12-16), pre-release, local
 

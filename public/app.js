@@ -103,12 +103,10 @@ function route(name, { focus = false, scroll = true } = {}) {
   }
   for (const p of PAGES) $(`#page-${p}`).hidden = p !== name;
   for (const a of $$(".foot a[data-route]")) { if (a.dataset.route === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-  // The assistant is one DOM node shared by Home and Ask, so a question and its answer follow you.
-  if (name === "home" || name === "ask") $(`#slot-${name}`).append($("#assistant"));
   document.title = TITLES[name] ? `${TITLES[name]} · ${CFG.appName}` : `${CFG.appName}: ${CFG.tagline || "AI assistant for lending and payments teams"}`;
   if (location.hash.slice(1) !== name) history.replaceState(null, "", `#${name}`);
   if (scroll && prev && prev !== name) window.scrollTo(0, 0);
-  if (name === "ask" && prev && prev !== "ask" && !$("#q").disabled) $("#q").focus({ preventScroll: true });
+  if (name === "ask") { chatOpen(); if (prev && prev !== "ask" && !$("#chat-q").disabled) $("#chat-q").focus({ preventScroll: true }); }
   if (!loaded.has(name)) {
     loaded.add(name);
     ({ home: loadGlance, dashboard: loadDashboard, sources: loadSources, status: loadStatus, how: setupHow, guide: setupGuide })[name]?.();
@@ -176,7 +174,10 @@ async function loadConfig() {
   $("#app-name").textContent = CFG.appName;
   route(current, { scroll: false }); // refresh the title with the configured name
   $("#q").maxLength = CFG.maxQueryChars;
+  $("#chat-q").maxLength = CFG.maxQueryChars;
   updateCount();
+  chatCount();
+  $("#chat-examples").replaceChildren(el("span", { class: "sr", text: "Examples:" }), ...CFG.examples.slice(0, 4).map((q) => el("button", { type: "button", text: q, onclick: () => fillQuestion(q) })));
   if (CFG.links?.repo) $("#repo-link").href = CFG.links.repo;
   if (CFG.version) $("#version-current").textContent = `You're using version ${CFG.version}. The latest release is listed first.`;
   const ex = $("#examples");
@@ -207,54 +208,94 @@ function renderQuota(q) {
   else text = "Checking your free question…";
   box.replaceChildren(el("span", { class: cls, text }));
   const blocked = q.state === "used";
-  $("#ask-btn").disabled = blocked;
-  $("#q").disabled = blocked;
+  for (const id of ["#ask-btn", "#q", "#chat-send", "#chat-q"]) $(id).disabled = blocked;
+  renderMeters(q);
+}
+// "Questions asked X · Y left": shown below both question boxes.
+function renderMeters(q) {
+  const total = q.questionsPerSession * (CFG.usage?.sessionsPerWindow || 1);
+  const left = q.state === "used" ? 0 : q.state === "available" ? q.questionsPerSession : Math.max(0, q.questionsLeft ?? 0);
+  const asked = Math.max(0, Math.min(total, q.questionsUsed ?? (q.state === "used" ? total : q.questionsPerSession - left)));
+  const period = (CFG.usage?.windowDays || 7) === 7 ? "this week" : `in ${CFG.usage.windowDays} days`;
+  for (const m of $$("[data-meter]")) {
+    m.hidden = false;
+    const fill = el("span", { class: "q-fill" });
+    fill.style.width = `${total ? Math.round((asked / total) * 100) : 0}%`; // CSSOM, allowed by the style-src CSP
+    const bar = el("span", { class: "q-bar", "aria-hidden": "true" }, fill);
+    m.replaceChildren(el("span", { class: "q-text", role: "status" },
+      el("span", {}, "Questions asked ", el("strong", { text: String(asked) })), " · ",
+      el("span", {}, el("strong", { text: String(left) }), ` left ${period}`)), bar);
+    m.classList.toggle("empty", left === 0);
+  }
 }
 async function loadQuota() {
-  try { renderQuota((await api("/api/quota")).data); } catch { /* shown on ask */ }
+  try { renderQuota((await api("/api/quota")).data); } catch { for (const m of $$("[data-meter]")) m.hidden = true; }
 }
 
 // ---------- voice input (Web Speech API, browser-native) ----------
-// A second press stops listening at once: the UI resets immediately and abort() discards the
-// session, because some browsers (Safari) never fire onend after stop().
-let recog = null;
-const mic = $("#mic");
-function micReset(message) {
-  const r = recog;
-  recog = null;
-  if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch { /* already stopped */ } }
-  mic.setAttribute("aria-pressed", "false");
-  mic.setAttribute("aria-label", "Ask by voice");
-  if (message !== undefined) $("#voice-status").textContent = message;
+// One controller per question box (Home and Ask), and only one listens at a time. A second press
+// stops at once: the UI resets immediately and abort() discards the session, because some browsers
+// (Safari) never fire onend after stop(). While listening, the button pulses; it animates faster
+// while speech is heard. Reduced-motion users get a steady ring instead.
+let activeVoice = null;
+const voices = [];
+function makeVoice({ mic, input, status, onText }) {
+  let recog = null;
+  const ctl = {
+    get active() { return Boolean(recog); },
+    reset(message) {
+      const r = recog;
+      recog = null;
+      if (activeVoice === ctl) activeVoice = null;
+      if (r) { r.onresult = r.onerror = r.onend = r.onspeechstart = r.onspeechend = null; try { r.abort(); } catch { /* already stopped */ } }
+      mic.setAttribute("aria-pressed", "false");
+      mic.classList.remove("hearing");
+      mic.setAttribute("aria-label", "Ask by voice");
+      if (message !== undefined) status.textContent = message;
+    },
+    start(SR) {
+      if (activeVoice && activeVoice !== ctl) activeVoice.reset("");
+      const r = new SR();
+      recog = r;
+      activeVoice = ctl;
+      r.lang = CFG.voice.lang || "en-IN";
+      r.interimResults = true;
+      r.maxAlternatives = 1;
+      const base = input.value ? `${input.value.trim()} ` : "";
+      mic.setAttribute("aria-pressed", "true");
+      mic.setAttribute("aria-label", "Stop listening");
+      status.textContent = "Listening… speak your question. Press the microphone again to stop.";
+      r.onspeechstart = () => mic.classList.add("hearing");
+      r.onspeechend = () => mic.classList.remove("hearing");
+      r.onresult = (e) => {
+        let text = "";
+        for (const res of e.results) text += res[0].transcript;
+        input.value = (base + text).slice(0, CFG.maxQueryChars);
+        onText();
+      };
+      r.onerror = (e) => ctl.reset(e.error === "not-allowed" || e.error === "service-not-allowed"
+        ? "Microphone access was blocked. Allow it in your browser settings, or type instead."
+        : e.error === "no-speech" ? "Didn't catch that. Try again, or type your question." : e.error === "aborted" ? "" : "Voice input isn't available right now. Please type your question.");
+      r.onend = () => { if (recog === r) ctl.reset(input.value ? "Got it. Check the text, then press Ask." : ""); };
+      try { r.start(); } catch { ctl.reset("Voice input isn't available right now. Please type your question."); }
+    },
+  };
+  voices.push({ mic, ctl });
+  return ctl;
 }
+const homeVoice = makeVoice({ mic: $("#mic"), input: $("#q"), status: $("#voice-status"), onText: () => updateCount() });
+const chatVoice = makeVoice({ mic: $("#chat-mic"), input: $("#chat-q"), status: $("#chat-voice-status"), onText: () => chatCount() });
 function setupVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!CFG.voice?.enabled || !SR) { mic.hidden = true; return; }
-  mic.hidden = false;
-  mic.addEventListener("click", () => {
-    if (recog) { micReset($("#q").value ? "Stopped. Check the text, then press Ask." : ""); return; }
-    const r = new SR();
-    recog = r;
-    r.lang = CFG.voice.lang || "en-IN";
-    r.interimResults = true;
-    r.maxAlternatives = 1;
-    const base = $("#q").value ? `${$("#q").value.trim()} ` : "";
-    mic.setAttribute("aria-pressed", "true");
-    mic.setAttribute("aria-label", "Stop listening");
-    $("#voice-status").textContent = "Listening… speak your question. Press the microphone again to stop.";
-    r.onresult = (e) => {
-      let text = "";
-      for (const res of e.results) text += res[0].transcript;
-      $("#q").value = (base + text).slice(0, CFG.maxQueryChars);
-      updateCount();
-    };
-    r.onerror = (e) => micReset(e.error === "not-allowed" || e.error === "service-not-allowed"
-      ? "Microphone access was blocked. Allow it in your browser settings, or type instead."
-      : e.error === "no-speech" ? "Didn't catch that. Try again, or type your question." : e.error === "aborted" ? "" : "Voice input isn't available right now. Please type your question.");
-    r.onend = () => { if (recog === r) micReset($("#q").value ? "Got it. Check the text, then press Ask." : ""); };
-    try { r.start(); } catch { micReset("Voice input isn't available right now. Please type your question."); }
-  });
+  for (const { mic, ctl } of voices) {
+    if (!CFG.voice?.enabled || !SR) { mic.hidden = true; continue; }
+    mic.hidden = false;
+    if (mic.dataset.bound) continue;
+    mic.dataset.bound = "1";
+    mic.addEventListener("click", () => { if (ctl.active) ctl.reset(mic.closest("form").querySelector("textarea").value ? "Stopped. Check the text, then press Ask." : ""); else ctl.start(SR); });
+  }
 }
+document.addEventListener("visibilitychange", () => { if (document.hidden && activeVoice) activeVoice.reset(""); });
 
 // ---------- Turnstile (only when enabled) ----------
 let turnstileToken = null;
@@ -268,16 +309,22 @@ function setupTurnstile() {
 // ---------- ask ----------
 const qEl = $("#q");
 function updateCount() { $("#q-count").textContent = `${qEl.value.length} / ${CFG.maxQueryChars}`; }
-function fillQuestion(q) { if (qEl.disabled) return; qEl.value = q.slice(0, CFG.maxQueryChars); updateCount(); qEl.focus(); }
+function fillQuestion(q) {
+  const box = current === "ask" ? $("#chat-q") : qEl;
+  if (box.disabled) return;
+  box.value = q.slice(0, CFG.maxQueryChars);
+  if (box === qEl) updateCount(); else chatCount();
+  box.focus();
+}
 qEl.addEventListener("input", updateCount);
 qEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#ask-form").requestSubmit(); } });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); route("ask"); qEl.focus(); }
+  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); route("ask"); $("#chat-q").focus(); }
   if (e.key === "Escape") hidePopover();
 });
 
 let inFlight = false;
-$("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); if (recog) micReset(""); const q = qEl.value.trim(); if (q) ask(q, rid()); });
+$("#ask-form").addEventListener("submit", (e) => { e.preventDefault(); if (homeVoice.active) homeVoice.reset(""); const q = qEl.value.trim(); if (q) ask(q, rid()); });
 $("#ask-btn").disabled = false; // enabled only once the handler above is attached
 
 async function ask(q, key) {
@@ -312,13 +359,14 @@ function renderError(err, retry) {
   return card;
 }
 
-function renderAnswer(a) {
+function renderAnswer(a, { chat = false } = {}) {
   const cites = new Map(a.citations.map((c) => [c.n, c]));
   const card = el("article", { class: `answer${a.status === "no_answer" ? " no-answer" : ""}`, tabindex: "-1", "aria-label": "Answer" });
   const tags = el("div", { class: "answer-tags" });
   tags.append(el("span", { class: "badge mode", title: a.mode === "generative" ? "Written by the model from cited sources, then checked" : "Assembled from the sources' own sentences, then checked", text: a.mode === "generative" ? "AI-written, checked" : "From verified sources" }));
   if (a.cached) tags.append(el("span", { class: "badge mode", text: "cached" }));
-  card.append(el("div", { class: "answer-top" }, el("p", { class: "answer-q", text: a.query }), tags));
+  if (a.contextUsed) tags.append(el("span", { class: "badge mode", title: a.resolvedQuery || "", text: "follow-up" }));
+  card.append(el("div", { class: "answer-top" }, chat ? el("span", { class: "answer-q sr", text: a.query }) : el("p", { class: "answer-q", text: a.query }), tags));
 
   if (a.status === "no_answer") card.append(el("p", { class: "msg", text: a.message }));
   const multi = a.sections.length > 1;
@@ -357,6 +405,162 @@ function renderAnswer(a) {
   return card;
 }
 
+// ---------- Ask tab: chats ----------
+// Several named chats, kept in this browser only (localStorage), each a list of turns. A turn
+// stores the question as the server masked it (personal details removed) and the checked answer.
+// Follow-ups send the last few questions of the same chat as context; the server uses them to
+// widen retrieval only, and every point is still checked against the cited sources.
+const CHAT_KEY = "la-chats";
+const chatCfg = () => ({ maxChats: CFG.chat?.maxChats ?? 20, maxTurns: CFG.chat?.maxTurns ?? 30, contextTurns: CFG.chat?.contextTurns ?? 3 });
+const CHAT_BYTES = 1_500_000; // stay well under the ~5 MB localStorage quota
+const chatQ = $("#chat-q");
+let chats = loadChats();
+let chatBusy = false;
+let chatRendered = null;
+
+function loadChats() {
+  const v = store.get(CHAT_KEY, null);
+  if (!v || v.v !== 1 || !Array.isArray(v.chats)) return { v: 1, active: null, chats: [] };
+  v.chats = v.chats.filter((c) => c && typeof c.id === "string" && Array.isArray(c.turns)).map((c) => ({ ...c, title: String(c.title || "Chat").slice(0, 60) }));
+  return v;
+}
+function saveChats() {
+  const { maxChats, maxTurns } = chatCfg();
+  chats.chats.sort((a, b) => b.updated - a.updated);
+  chats.chats = chats.chats.slice(0, maxChats);
+  for (const c of chats.chats) c.turns = c.turns.slice(-maxTurns);
+  // Drop the oldest chats (never the open one) until the store fits.
+  while (JSON.stringify(chats).length > CHAT_BYTES && chats.chats.length > 1) {
+    const i = chats.chats.findLastIndex((c) => c.id !== chats.active);
+    chats.chats.splice(i, 1);
+  }
+  store.set(CHAT_KEY, chats);
+}
+const activeChat = () => chats.chats.find((c) => c.id === chats.active) || null;
+function newChat({ focus = true } = {}) {
+  const cur = activeChat();
+  if (cur && !cur.turns.length) { if (focus) chatQ.focus(); return cur; } // reuse an empty chat
+  const c = { id: rid(), title: "New chat", named: false, created: Date.now(), updated: Date.now(), turns: [] };
+  chats.chats.unshift(c);
+  chats.active = c.id;
+  saveChats();
+  renderChat();
+  if (focus) chatQ.focus();
+  return c;
+}
+function chatOpen() {
+  if (!activeChat()) { if (chats.chats.length) chats.active = chats.chats[0].id; else newChat({ focus: false }); }
+  renderChat();
+}
+function chatCount() { $("#chat-q-count").textContent = `${chatQ.value.length} / ${CFG.maxQueryChars}`; }
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" }); };
+
+function renderChatList() {
+  $("#chat-list").replaceChildren(...chats.chats.map((c) => el("li", {},
+    el("button", { type: "button", class: "chat-item", "aria-current": c.id === chats.active ? "true" : null, onclick: () => { if (chatBusy) return; chats.active = c.id; saveChats(); renderChat(); chatQ.focus(); } },
+      el("span", { class: "ci-title", text: c.title }),
+      el("span", { class: "ci-meta", text: `${c.turns.length} question${c.turns.length === 1 ? "" : "s"} · ${ago(c.updated)}` })))));
+}
+function turnNode(t, i) {
+  return el("li", { class: "turn", "data-turn": String(i) },
+    el("div", { class: "bubble user" }, el("span", { class: "sr", text: "You asked: " }), t.q),
+    el("div", { class: "bubble bot" }, renderAnswer(t.a, { chat: true })));
+}
+function renderChat() {
+  const c = activeChat();
+  if (!c) return;
+  $("#chat-title").textContent = c.title;
+  $("#chat-title").hidden = false;
+  $("#chat-rename-form").hidden = true;
+  $("#chat-delete").disabled = chatBusy;
+  renderChatList();
+  // Re-render the thread only when the chat changed, so open popovers and focus survive.
+  const key = `${c.id}:${c.turns.length}`;
+  if (chatRendered !== key) {
+    $("#chat-thread").replaceChildren(...c.turns.map(turnNode));
+    chatRendered = key;
+  }
+  $("#chat-empty").hidden = c.turns.length > 0;
+}
+async function chatSend(q, key = rid(), retryNode = null) {
+  if (chatBusy) return;
+  const c = activeChat() || newChat({ focus: false });
+  chatBusy = true;
+  $("#chat-send").disabled = true;
+  $("#chat-delete").disabled = true;
+  $("#chat-empty").hidden = true;
+  const pending = el("li", { class: "turn pending" },
+    el("div", { class: "bubble user", text: q }),
+    el("div", { class: "bubble bot" }, el("div", { class: "loading", role: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), "Searching the sources and checking the answer…")));
+  if (retryNode) retryNode.replaceWith(pending); else $("#chat-thread").append(pending);
+  pending.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "auto" : "smooth" });
+  // Each turn carries the standalone question it resolved to, so chained follow-ups keep the topic.
+  const context = c.turns.slice(-chatCfg().contextTurns).map((t) => ({ q: t.cq || t.q }));
+  try {
+    const { data } = await api("/api/ask", { method: "POST", body: { q, turnstileToken, context }, headers: { "idempotency-key": key } });
+    const { steps, usage, ...answer } = data;
+    const turn = { q: data.query || q, cq: data.contextQuery || data.query || q, a: { ...answer, steps }, at: Date.now() };
+    c.turns.push(turn);
+    c.updated = Date.now();
+    if (!c.named && c.turns.length === 1) c.title = turn.q.length > 60 ? `${turn.q.slice(0, 59)}…` : turn.q;
+    saveChats();
+    pending.replaceWith(turnNode(turn, c.turns.length - 1));
+    chatRendered = `${c.id}:${c.turns.length}`;
+    if (usage) renderQuota(usage);
+    chatQ.value = "";
+    chatCount();
+    $("#chat-thread").lastElementChild?.querySelector(".answer")?.focus({ preventScroll: true });
+  } catch (err) {
+    // Failed turns are shown with a retry but never stored.
+    pending.classList.remove("pending");
+    pending.lastElementChild.replaceChildren(renderError(err, () => chatSend(q, key, pending)));
+    if (err.extra?.usage) renderQuota(err.extra.usage);
+  } finally {
+    chatBusy = false;
+    $("#chat-send").disabled = quotaState?.state === "used";
+    renderChat();
+    if (window.turnstile && turnstileToken) { try { window.turnstile.reset(); } catch { /* ignore */ } turnstileToken = null; }
+  }
+}
+$("#chat-form").addEventListener("submit", (e) => { e.preventDefault(); if (chatVoice.active) chatVoice.reset(""); const q = chatQ.value.trim(); if (q) chatSend(q); });
+chatQ.addEventListener("input", chatCount);
+chatQ.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#chat-form").requestSubmit(); } });
+$("#chat-new").addEventListener("click", () => { if (!chatBusy) newChat(); });
+$("#chat-rename").addEventListener("click", () => {
+  const c = activeChat();
+  if (!c) return;
+  $("#chat-title").hidden = true;
+  $("#chat-rename-form").hidden = false;
+  const inp = $("#chat-rename-input");
+  inp.value = c.title;
+  inp.select();
+  inp.focus();
+});
+$("#chat-rename-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const c = activeChat();
+  const name = $("#chat-rename-input").value.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (c && name) { c.title = name; c.named = true; saveChats(); }
+  renderChat();
+  $("#chat-rename").focus();
+});
+$("#chat-rename-cancel").addEventListener("click", () => { renderChat(); $("#chat-rename").focus(); });
+$("#chat-rename-input").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); renderChat(); $("#chat-rename").focus(); } });
+$("#chat-delete").addEventListener("click", () => {
+  const c = activeChat();
+  if (!c || chatBusy) return;
+  if (c.turns.length && !confirm(`Delete “${c.title}”? This removes it from this browser.`)) return;
+  chats.chats = chats.chats.filter((x) => x.id !== c.id);
+  chats.active = chats.chats[0]?.id || null;
+  saveChats();
+  chatRendered = null;
+  chatOpen();
+  $("#chat-new").focus();
+});
+$("#chat-send").disabled = false; // enabled only once the handler above is attached
+// Another tab changed the chats: pick up its version.
+window.addEventListener("storage", (e) => { if (e.key === CHAT_KEY && !chatBusy) { chats = loadChats(); chatRendered = null; if (current === "ask") chatOpen(); } });
+
 // ---------- citations: hover / focus popover ----------
 function citeChip(c) {
   if (!c) return null;
@@ -374,7 +578,7 @@ function showPopover(anchor, c) {
   p.replaceChildren(
     el("div", { class: "p-title", text: c.title }),
     el("div", { class: "p-meta", text: `${c.section}${c.paras ? ` · ${c.paras}` : ""}` }),
-    el("div", { class: "p-meta", text: `${c.issuer}${c.docRef ? ` · ${c.docRef}` : ""} · issued ${c.issued} · verified ${c.lastVerified}${c.status === "superseded" ? " · superseded" : ""}` }),
+    el("div", { class: "p-meta", text: `${c.issuer}${c.docRef ? ` · ${c.docRef}` : ""} · issued ${c.issued} · verified ${c.lastVerified}${c.status === "superseded" ? " · superseded" : c.status === "withdrawn" ? " · withdrawn by the publisher" : ""}` }),
     el("div", { class: "p-snippet", text: c.snippet.length > 220 ? `${c.snippet.slice(0, 219)}…` : c.snippet }),
     el("div", { class: "p-url", text: `Opens ${host}` }));
   p.hidden = false;
@@ -414,13 +618,13 @@ function feedbackWidget(traceId) {
 
 // ---------- dashboard (and the Home glance, which reuses the same metrics) ----------
 const KPI_DEFS = {
-  questions: { label: "Questions asked", get: (m) => m.usage?.questions, fmt: String, sub: "in the selected period" },
+  questions: { label: "Questions asked", get: (m) => m.usage?.questions, fmt: String, sub: "in the selected period", series: "questions_by_day", sum: true },
   visitors: { label: "Visitors", get: (m) => m.usage?.visitors, fmt: String, sub: "distinct daily pseudonyms" },
-  answerRate: { label: "Answered", get: (m) => m.usage?.answerRate, fmt: pct, sub: "questions answered from sources" },
+  answerRate: { label: "Answered", get: (m) => m.usage?.answerRate, fmt: pct, sub: "questions answered from sources", series: "answer_rate_by_day" },
   noAnswerRate: { label: "Honest “not covered”", get: (m) => m.usage?.noAnswerRate, fmt: pct, sub: "said so instead of guessing" },
   helpfulRate: { label: "Rated helpful", get: (m) => m.usage?.helpfulRate, fmt: pct, sub: (m) => `${m.usage?.feedbackCount ?? 0} ratings` },
-  p95LatencyMs: { label: "Answer time (p95)", get: (m) => m.usage?.p95LatencyMs, fmt: (v) => `${v} ms`, sub: "95% of answers were faster" },
-  avgLatencyMs: { label: "Average answer time", get: (m) => m.usage?.avgLatencyMs, fmt: (v) => `${v} ms` },
+  p95LatencyMs: { label: "Answer time (p95)", get: (m) => m.usage?.p95LatencyMs, fmt: (v) => `${v} ms`, sub: "95% of answers were faster", series: "latency_by_day", lowerIsBetter: true },
+  avgLatencyMs: { label: "Average answer time", get: (m) => m.usage?.avgLatencyMs, fmt: (v) => `${v} ms`, series: "latency_by_day", lowerIsBetter: true },
   cacheHitRate: { label: "Served from cache", get: (m) => m.usage?.cacheHitRate, fmt: pct },
   errorRate: { label: "Server error rate", get: (m) => m.usage?.errorRate, fmt: pct },
   rateLimited: { label: "Rate-limited requests", get: (m) => m.usage?.rateLimited, fmt: String },
@@ -430,12 +634,14 @@ const KPI_DEFS = {
   evalMrr: { label: "Retrieval MRR (offline)", get: (m) => m.eval?.mrr, fmt: (v) => v.toFixed(3) },
   evalFaithfulness: { label: "Points traceable to source", get: (m) => m.eval?.faithfulness, fmt: pct, sub: "offline faithfulness" },
   evalLeaks: { label: "Restricted-content leaks", get: (m) => m.eval?.accessLeaks, fmt: String, sub: "offline access-control test" },
-  kbDocs: { label: "Verified sources", get: (m) => m.kb?.docs, fmt: String, sub: (m) => `${m.kb?.chunks} sections` },
+  kbDocs: { label: "Curated sources", get: (m) => m.kb?.docs, fmt: String, sub: (m) => `${m.kb?.chunks} checked sections` },
+  corpusDocs: { label: "Full-text sources", get: (m) => m.datasets?.find((d) => d.id === "corpus_docs_by_issuer")?.rows.reduce((a, r) => a + r.value, 0) ?? null, fmt: (v) => v.toLocaleString("en-IN"), sub: "quoted word for word" },
 };
-const DEFAULT_KPIS = ["questions", "answerRate", "noAnswerRate", "helpfulRate", "p95LatencyMs", "evalPass", "evalFaithfulness", "kbDocs"];
-const DEFAULT_CHARTS = ["questions_by_day", "answered_by_day", "no_answer_reasons", "feedback", "eval_quality", "top_cited_docs", "kb_docs_by_product", "latency_by_day"];
-const HOME_KPIS = ["questions", "answerRate", "p95LatencyMs", "kbDocs"];
-const HOME_CHARTS = ["questions_by_day", "kb_docs_by_product"];
+const DEFAULT_KPIS = ["questions", "answerRate", "noAnswerRate", "helpfulRate", "p95LatencyMs", "evalPass", "kbDocs", "corpusDocs"];
+const DEFAULT_CHARTS = ["questions_by_day", "answer_rate_by_day", "answered_by_day", "no_answer_reasons", "feedback", "eval_quality", "top_cited_docs", "latency_by_day", "corpus_docs_by_year", "corpus_docs_by_entity", "corpus_docs_by_type", "kb_docs_by_product"];
+const HOME_KPIS = ["questions", "answerRate", "p95LatencyMs", "corpusDocs"];
+// Home shows two charts: the first two of these that have data (the corpus chart needs the corpus loaded).
+const HOME_CHARTS = ["questions_by_day", "corpus_docs_by_entity", "kb_docs_by_product"];
 // Plain-language captions: what each chart shows and how to read it.
 const CAPTIONS = {
   questions_by_day: "How many questions were asked each day.",
@@ -445,21 +651,51 @@ const CAPTIONS = {
   no_answer_reasons: "When the assistant declined, why: not covered, too weak a match, or out of scope.",
   feedback: "What visitors said about the answers they got.",
   eval_quality: "Results on the fixed set of test questions run with every release.",
-  top_cited_docs: "The RBI publications that answers relied on most.",
+  top_cited_docs: "The publications that answers relied on most.",
   kb_docs_by_product: "How many verified sources cover each product area.",
   kb_docs_by_type: "Verified sources by kind of publication.",
   kb_docs_by_evidence: "Verified sources by how they were checked.",
   kb_sections_by_evidence: "Indexed sections by how they were checked.",
   kb_docs_by_access: "Sources by who may see them.",
+  answer_rate_by_day: "Share of each day's questions answered from sources. The dashed line is the 7-day average.",
+  corpus_docs_by_year: "Documents in the full-text source corpus, by the year they were issued.",
+  corpus_docs_by_entity: "How many source documents apply to each type of institution.",
+  corpus_docs_by_type: "Source documents by kind: directions, circulars, amendments, drafts.",
+  corpus_docs_by_issuer: "Source documents per publishing organisation.",
 };
 
 let metrics = null;
 async function fetchMetrics(days) { metrics = (await api(`/api/metrics?days=${days}`)).data; return metrics; }
 
+// KPI trend: the latest half of the period against the half before it, plus a sparkline.
+function kpiTrend(def, m) {
+  const ds = def.series && m.datasets?.find((d) => d.id === def.series);
+  const v = (ds?.rows || []).map((r) => r.value).filter((x) => x != null).map(Number);
+  if (v.length < 4) return null;
+  const k = Math.floor(v.length / 2);
+  const agg = (a) => (def.sum ? a.reduce((x, y) => x + y, 0) : a.reduce((x, y) => x + y, 0) / a.length);
+  const cur = agg(v.slice(-k)), prev = agg(v.slice(-2 * k, -k));
+  const change = prev ? Math.round(((cur - prev) / prev) * 100) : null;
+  const dir = change == null || change === 0 ? "flat" : change > 0 ? "up" : "down";
+  const good = dir === "flat" ? "flat" : (dir === "up") !== Boolean(def.lowerIsBetter) ? "up" : "down";
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 100 28");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("class", "k-spark");
+  svg.setAttribute("aria-hidden", "true");
+  const max = Math.max(...v), min = Math.min(...v), span = max - min || 1;
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", v.map((x, i) => `${i ? "L" : "M"}${(i / (v.length - 1)) * 100},${26 - ((x - min) / span) * 24}`).join(""));
+  svg.append(path);
+  const arrow = dir === "up" ? "▲" : dir === "down" ? "▼" : "■";
+  return { svg, delta: el("div", { class: `k-delta ${good}`, text: change == null ? `${arrow} new activity vs prior ${k} days` : `${arrow} ${Math.abs(change)}% vs prior ${k} days` }) };
+}
 function kpiTile(def, label, m, onRemove) {
   const v = def.get(m);
   const sub = typeof def.sub === "function" ? def.sub(m) : def.sub;
-  const tile = el("div", { class: "kpi" }, el("div", { class: "k-label", text: label || def.label }), el("div", { class: "k-value", text: v == null ? "–" : def.fmt(v) }), sub ? el("div", { class: "k-sub", text: sub }) : null);
+  const trend = kpiTrend(def, m);
+  const tile = el("div", { class: "kpi" }, el("div", { class: "k-label", text: label || def.label }), el("div", { class: "k-value", text: v == null ? "–" : def.fmt(v) }), trend?.delta, sub ? el("div", { class: "k-sub", text: sub }) : null, trend?.svg);
   if (onRemove) tile.append(el("button", { type: "button", class: "remove", "aria-label": `Remove KPI ${label || def.label}`, text: "×", onclick: onRemove }));
   return tile;
 }
@@ -471,7 +707,7 @@ async function loadGlance() {
   try { m = await fetchMetrics(7); } catch { k.replaceChildren(el("p", { class: "hint", text: "Usage figures are unavailable right now. The assistant still works." })); return; }
   k.replaceChildren(...HOME_KPIS.map((id) => kpiTile(KPI_DEFS[id], null, m)));
   const byId = new Map(m.datasets.map((d) => [d.id, d]));
-  $("#home-charts").replaceChildren(...HOME_CHARTS.filter((id) => byId.has(id)).map((id) => renderChart(byId.get(id), { caption: CAPTIONS[id] })));
+  $("#home-charts").replaceChildren(...HOME_CHARTS.filter((id, i) => byId.has(id) && (i === 0 || byId.get(id).rows?.length)).slice(0, 2).map((id) => renderChart(byId.get(id), { caption: CAPTIONS[id] })));
 }
 
 async function loadDashboard() {
@@ -529,32 +765,69 @@ $("#export-pdf").addEventListener("click", () => {
 window.addEventListener("afterprint", () => document.body.classList.remove("printing-dashboard"));
 
 // ---------- sources: every card opens the publication on the regulator's site ----------
-let kbDocs = [];
+// Sources: server-side search and facets over the curated index and the full source corpus.
+const FACET_LABEL = {
+  type: { "master-direction": "Master Direction", "master-circular": "Master Circular", amendment: "Amendment", draft: "Draft", circular: "Circular", notification: "Notification", publication: "Publication", guideline: "Guideline", playbook: "Playbook", "industry-practice": "Industry practice" },
+  status: { "in-force": "In force", withdrawn: "Withdrawn", superseded: "Superseded", draft: "Draft" },
+};
+const facetText = (f, v) => FACET_LABEL[f]?.[v] || (f === "product" ? v.replace(/-/g, " ") : v);
+let sourcesPage = 1;
+let sourcesTimer = 0;
+let sourcesSeq = 0;
+function sourcesParams() {
+  const p = new URLSearchParams();
+  for (const [k, v] of new FormData($("#kb-filters"))) if (String(v).trim()) p.set(k, String(v).trim());
+  if (sourcesPage > 1) p.set("page", String(sourcesPage));
+  return p;
+}
 async function loadSources() {
   const list = $("#kb-list");
-  list.replaceChildren(el("div", { class: "loading" }, el("span", { class: "spinner" }), "Loading sources…"));
-  try { kbDocs = (await api("/api/kb")).data.docs; renderSources(); } catch (e) { list.replaceChildren(renderError(e, loadSources)); }
+  const seq = ++sourcesSeq;
+  if (!list.children.length) list.replaceChildren(el("div", { class: "loading" }, el("span", { class: "spinner" }), "Loading sources…"));
+  list.setAttribute("aria-busy", "true");
+  try {
+    const r = (await api("/api/sources?" + sourcesParams())).data;
+    if (seq === sourcesSeq) renderSources(r);
+  } catch (e) { if (seq === sourcesSeq) list.replaceChildren(renderError(e, loadSources)); }
+  finally { list.removeAttribute("aria-busy"); }
 }
-function renderSources() {
-  const f = $("#kb-filter").value.trim().toLowerCase();
-  const docs = kbDocs.filter((d) => !f || [d.title, d.short, d.ref, ...d.products, ...d.topics].join(" ").toLowerCase().includes(f));
+function renderSources(r) {
+  for (const sel of $("#kb-filters").querySelectorAll("select")) {
+    const f = sel.name, cur = r.filters[f] || "";
+    const opts = (r.facets[f] || []).map((o) => el("option", { value: o.value, text: `${facetText(f, o.value)} (${o.count})` }));
+    if (cur && !(r.facets[f] || []).some((o) => o.value === cur)) opts.unshift(el("option", { value: cur, text: `${facetText(f, cur)} (0)` }));
+    sel.replaceChildren(el("option", { value: "", text: "All" }), ...opts);
+    sel.value = cur;
+  }
+  $("#kb-count").textContent = r.total ? `${r.total.toLocaleString("en-IN")} source${r.total === 1 ? "" : "s"}${r.pages > 1 ? ` · page ${r.page} of ${r.pages}` : ""}` : "";
   const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return "source"; } };
-  $("#kb-list").replaceChildren(...(docs.length ? docs.map((d) => el("a", { class: "kb-doc", href: d.url, target: "_blank", rel: "noopener noreferrer" },
-    el("span", { class: "d-type", text: `${d.issuer} · ${d.docType}` }),
+  const status = (d) => d.status === "withdrawn" ? ` · withdrawn${d.withdrawnOn ? ` ${d.withdrawnOn}` : ""}` : d.status === "superseded" ? " · superseded" : d.status === "draft" ? " · draft" : "";
+  $("#kb-list").replaceChildren(...(r.docs.length ? r.docs.map((d) => el("a", { class: `kb-doc${d.status === "withdrawn" ? " is-withdrawn" : ""}`, href: d.url, target: "_blank", rel: "noopener noreferrer" },
+    el("span", { class: "d-type", text: `${d.issuer} · ${facetText("type", d.docType)}${d.collection === "corpus" ? " · full text" : " · curated"}` }),
     el("span", { class: "d-title", text: d.title }),
-    el("span", { class: "d-meta", text: `${d.ref ? `${d.ref} · ` : ""}issued ${d.issued}${d.updated && d.updated !== d.issued ? ` · updated ${d.updated}` : ""} · verified ${d.lastVerified}${d.status === "superseded" ? " · superseded" : ""}` }),
-    el("span", { class: "chips" }, ...d.products.map((p) => el("span", { class: "chip", text: p }))),
+    el("span", { class: "d-meta", text: `${d.ref ? `${d.ref} · ` : ""}${d.issued ? `issued ${d.issued}` : "date not stated"}${d.updated && d.updated !== d.issued ? ` · updated ${d.updated}` : ""} · checked ${d.lastVerified}${status(d)}` }),
+    el("span", { class: "chips" }, ...[...d.entities.slice(0, 2), ...d.products.slice(0, 4)].map((p) => el("span", { class: "chip", text: facetText("product", p) }))),
     el("span", { class: "d-open" }, `Open on ${host(d.url)} ↗`, el("span", { class: "sr", text: " (opens in a new tab)" }))))
-    : [el("p", { class: "hint", text: "No sources match that filter." })]));
+    : [el("p", { class: "hint", text: "No sources match. Try fewer words or clear a filter." })]));
+  $("#kb-pager").hidden = r.pages <= 1;
+  $("#kb-page").textContent = `${r.page} / ${r.pages}`;
+  $("#kb-prev").disabled = r.page <= 1;
+  $("#kb-next").disabled = r.page >= r.pages;
 }
-$("#kb-filter").addEventListener("input", renderSources);
+const resetPageAndLoad = () => { sourcesPage = 1; loadSources(); };
+$("#kb-filter").addEventListener("input", () => { clearTimeout(sourcesTimer); sourcesTimer = setTimeout(resetPageAndLoad, 250); });
+$("#kb-filters").addEventListener("change", (e) => { if (e.target.matches("select")) resetPageAndLoad(); });
+$("#kb-filters").addEventListener("submit", (e) => { e.preventDefault(); resetPageAndLoad(); });
+$("#kb-filters").addEventListener("reset", () => setTimeout(resetPageAndLoad, 0));
+$("#kb-prev").addEventListener("click", () => { sourcesPage = Math.max(1, sourcesPage - 1); loadSources(); $("#panel-sources").scrollIntoView({ block: "start" }); });
+$("#kb-next").addEventListener("click", () => { sourcesPage += 1; loadSources(); $("#panel-sources").scrollIntoView({ block: "start" }); });
 
 // ---------- status matrix ----------
 const STATUS_LABEL = { operational: "✓ Operational", degraded: "! Degraded", down: "× Down", disabled: "– Off" };
 const SERVICE_INFO = {
   gateway: { group: "Platform", what: "Receives every request, assigns a trace id and applies rate limits." },
   database: { group: "Platform", what: "Stores masked questions, feedback and usage counts." },
-  knowledge: { group: "Answering", what: "The index of verified RBI sections built at release time." },
+  knowledge: { group: "Answering", what: "The index of verified sections built at release time." },
   retrieval: { group: "Answering", what: "Finds the best-matching sections for a test question." },
   agents: { group: "Answering", what: "Drafts an answer and has the checker verify every point." },
   generation: { group: "Answering", what: "Optional model-written answers. Off by design." },
@@ -608,11 +881,11 @@ $("#status-refresh").addEventListener("click", loadStatus);
 const STAGES = [
   ["Privacy guard", "Personal details such as phone numbers, PAN, Aadhaar, card and account numbers are masked before anything else sees the question. The original is stored only encrypted."],
   ["Understand", "The planner splits multi-part questions, expands acronyms such as LTV, KFS and PA, and maps everyday words to regulatory terms."],
-  ["Retrieve", "Two searches run side by side, keyword (BM25) and meaning (vectors), over verified RBI sections only. Their results are fused into one ranked list."],
+  ["Retrieve", "Two searches run side by side, keyword (BM25) and meaning (vectors), over verified sections only. Their results are fused into one ranked list."],
   ["Rerank and gate", "The best matches are re-scored. If even the best one isn't close enough, the assistant stops here and says the question isn't covered, instead of guessing."],
   ["Maker", "The maker drafts the answer from the sources' own sentences, each tied to the paragraph it came from."],
   ["Checker", "A separate checker verifies every point: it must be traceable to its source, relevant to the question, from a verified source and allowed for public view. Failing points are dropped or redrafted."],
-  ["Deliver", "You get the checked points with numbered citations that open the RBI text. Every step is traced, so any answer can be audited later."],
+  ["Deliver", "You get the checked points with numbered citations that open the source text. Every step is traced, so any answer can be audited later."],
 ];
 function setupHow() {
   const ol = $("#pipeline");
@@ -642,10 +915,10 @@ function setupGuide() {
   const goAsk = (q) => { route("ask"); if (q) fillQuestion(q); };
   const steps = [
     { t: "Ask a question", body: () => [
-      el("p", { text: "Type a question about RBI rules for lending, cards or payments, or press the microphone and speak. Plain English is fine." }),
+      el("p", { text: "Type a question about the rules behind lending, cards or payments, or press the microphone and speak. Plain English is fine." }),
       el("div", { class: "demo" }, el("div", { class: "fake-input", text: "What is the maximum LTV for a gold loan?" })),
       el("p", {}, el("button", { type: "button", class: "primary", text: "Try this question", onclick: () => goAsk("What is the maximum LTV for a gold loan?") }), " ", el("span", { class: "kbd-list", text: "It fills the box for you. Nothing is sent until you press Ask." })),
-      el("p", { class: "kbd-list" }, "Shortcuts: ", el("kbd", { text: "/" }), " jumps to the question box, ", el("kbd", { text: "Ctrl" }), " + ", el("kbd", { text: "Enter" }), " asks."),
+      el("p", { class: "kbd-list" }, "Shortcuts: ", el("kbd", { text: "/" }), " jumps to the chat box, where ", el("kbd", { text: "Enter" }), " asks and ", el("kbd", { text: "Shift" }), " + ", el("kbd", { text: "Enter" }), " starts a new line. On Home, ", el("kbd", { text: "Ctrl" }), " + ", el("kbd", { text: "Enter" }), " asks."),
     ] },
     { t: "Read the checked answer", body: () => [
       el("p", { text: "The answer comes as short points. Each point ends with a numbered citation. Hover over or focus a number to preview the exact paragraph." }),
@@ -653,7 +926,7 @@ function setupGuide() {
       el("p", { class: "kbd-list", text: "The match label tells you how closely the sources fit your question." }),
     ] },
     { t: "Open the source", body: () => [
-      el("p", { text: "Select a citation or a title under Sources to open the RBI publication itself in a new tab. Always confirm the current text there before you rely on it." }),
+      el("p", { text: "Select a citation or a title under Sources to open the publication itself in a new tab. Always confirm the current text there before you rely on it." }),
       el("p", {}, el("a", { href: "#sources", "data-route": "sources", text: "Browse all verified sources →" })),
     ] },
     { t: "When it says “not covered”", body: () => [

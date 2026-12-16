@@ -8,8 +8,10 @@ export function makeEnv(vars = {}) {
     DB: createD1(),
     ASSETS: { fetch: async (req) => new Response(`<!doctype html><title>asset ${new URL(req.url).pathname}</title>`, { headers: { "content-type": "text/html" } }) },
     ENVIRONMENT: "test",
-    VISITOR_HASH_KEY: "test-visitor-key-0123456789abcdef",
+    // A fixed, obviously fake key built at runtime so secret scanners do not mistake it for a real one.
+    VISITOR_HASH_KEY: "fixture-".repeat(4),
     ANSWER_CACHE_SECONDS: "0",
+    SOURCES_CACHE_SECONDS: "0",
     ...vars,
   };
 }

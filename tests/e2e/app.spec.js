@@ -21,15 +21,21 @@ test("home: assistant plus a dashboard glance; no tagline, no portfolio link, no
   expect(errors).toEqual([]);
 });
 
+// The Ask tab is a chat; Home keeps its single-question assistant. Scope every Ask locator to the panel.
+const askPanel = (page) => page.locator("#panel-ask");
+const askBox = (page) => askPanel(page).getByLabel("Your question");
+const askBtn = (page) => askPanel(page).getByRole("button", { name: "Ask", exact: true });
+const lastAnswer = (page) => askPanel(page).getByRole("article", { name: "Answer" }).last();
+
 test("ask journey: example question → cited, checked answer → citation popover → feedback", async ({ page }) => {
   const errors = watchConsole(page);
   await page.goto("/#ask");
-  await expect(page.locator("#panel-ask #assistant")).toBeVisible();
-  await expect(page.locator("#panel-ask .glance")).toHaveCount(0);
-  await page.getByRole("button", { name: /maximum LTV for a gold loan/ }).click();
-  await expect(page.getByLabel("Your question")).toHaveValue(/gold loan/);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const answer = page.getByRole("article", { name: "Answer" });
+  await expect(askPanel(page).locator("#chat-thread")).toBeAttached();
+  await expect(askPanel(page).locator(".glance")).toHaveCount(0);
+  await askPanel(page).getByRole("button", { name: /maximum LTV for a gold loan/ }).click();
+  await expect(askBox(page)).toHaveValue(/gold loan/);
+  await askBtn(page).click();
+  const answer = lastAnswer(page);
   await expect(answer).toBeVisible();
   await expect(answer).toContainText("85 per cent");
   await expect(answer).toContainText("From verified sources");
@@ -50,40 +56,79 @@ test("ask journey: example question → cited, checked answer → citation popov
   expect(errors).toEqual([]);
 });
 
-test("the answer follows you between Home and Ask (one shared assistant)", async ({ page }) => {
+test("chats: follow-up keeps context; rename, new chat, switch back, reload and delete", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/#ask");
+  await askBox(page).fill("What is the maximum LTV for a gold loan?");
+  await askBox(page).press("Enter");
+  await expect(lastAnswer(page)).toContainText("85 per cent");
+  await expect(askBox(page)).toHaveValue("");
+  await expect(askPanel(page).locator("#chat-title")).toHaveText(/maximum LTV for a gold loan/);
+  await askBox(page).fill("And above 5 lakh?");
+  await askBox(page).press("Enter");
+  await expect(askPanel(page).locator("#chat-thread > li")).toHaveCount(2);
+  await expect(lastAnswer(page).locator(".badge", { hasText: "follow-up" })).toBeVisible();
+  await expect(lastAnswer(page).locator("a.cite").first()).toBeVisible();
+  await expect(askPanel(page).locator("[data-meter]")).toContainText(/Questions asked 2/);
+  // Rename (Escape cancels, Save keeps), then a new chat, then back to the first.
+  await askPanel(page).getByRole("button", { name: "Rename" }).click();
+  await askPanel(page).getByLabel("Chat name").fill("Gold loans");
+  await askPanel(page).getByRole("button", { name: "Save" }).click();
+  await expect(askPanel(page).locator("#chat-title")).toHaveText("Gold loans");
+  await askPanel(page).getByRole("button", { name: "+ New chat" }).click();
+  await expect(askPanel(page).locator("#chat-thread > li")).toHaveCount(0);
+  await askBox(page).fill("When does a term loan become an NPA?");
+  await askBtn(page).click();
+  await expect(lastAnswer(page)).toBeVisible();
+  await expect(askPanel(page).locator("#chat-list li")).toHaveCount(2);
+  await askPanel(page).locator("#chat-list .chat-item", { hasText: "Gold loans" }).click();
+  await expect(askPanel(page).locator("#chat-thread > li")).toHaveCount(2);
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
+  await expect(askPanel(page).locator("#chat-title")).toHaveText("Gold loans");
+  await expect(askPanel(page).locator("#chat-thread > li")).toHaveCount(2);
+  page.once("dialog", (d) => d.accept());
+  await askPanel(page).getByRole("button", { name: "Delete" }).click();
+  await expect(askPanel(page).locator("#chat-list li")).toHaveCount(1);
+  await expectAccessible(page, "chat");
+  expect(errors).toEqual([]);
+});
+
+test("Home keeps its own single answer; Ask chats don't replace it", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Your question").fill("When does a term loan become an NPA?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Answer" })).toBeVisible();
+  await page.locator("#q").fill("When does a term loan become an NPA?");
+  await page.locator("#ask-btn").click();
+  await expect(page.locator("#panel-home").getByRole("article", { name: "Answer" })).toBeVisible();
   await page.getByRole("tab", { name: "Ask" }).click();
-  await expect(page.locator("#panel-ask").getByRole("article", { name: "Answer" })).toBeVisible();
+  await expect(askPanel(page).locator("#chat-thread > li")).toHaveCount(0);
 });
 
 test("no-answer: off-topic and unverified topics say so instead of guessing", async ({ page }) => {
   await page.goto("/#ask");
-  await page.getByLabel("Your question").fill("Who won the cricket world cup?");
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
-  const answer = page.getByRole("article", { name: "Answer" });
+  await askBox(page).fill("Who won the cricket world cup?");
+  await askBox(page).press("Enter");
+  const answer = lastAnswer(page);
   await expect(answer).toContainText(/outside what Lending Atlas covers|couldn't find this in the knowledge base/);
   await expect(answer.locator("a.cite")).toHaveCount(0);
-  await page.getByLabel("Your question").fill("How do we prevent duplicate payments?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Answer" })).toContainText("duplicate payments");
-  await expect(page.getByRole("article", { name: "Answer" }).locator("a.cite")).toHaveCount(0);
+  await askPanel(page).getByRole("button", { name: "+ New chat" }).click();
+  await askBox(page).fill("How do we prevent duplicate payments?");
+  await askBtn(page).click();
+  await expect(lastAnswer(page)).toContainText("duplicate payments");
+  await expect(lastAnswer(page).locator("a.cite")).toHaveCount(0);
 });
 
 test("advice requests are declined with a pointer to the rules", async ({ page }) => {
   await page.goto("/#ask");
-  await page.getByLabel("Your question").fill("Which is the best credit card for me?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByRole("article", { name: "Answer" })).toContainText("doesn't recommend specific products");
+  await askBox(page).fill("Which is the best credit card for me?");
+  await askBtn(page).click();
+  await expect(lastAnswer(page)).toContainText("doesn't recommend specific products");
 });
 
 test("multi-part question renders a section per part and the workflow trace", async ({ page }) => {
   await page.goto("/#ask");
-  await page.getByLabel("Your question").fill("What is the LTV for gold loans and how long can a bullet loan run?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const answer = page.getByRole("article", { name: "Answer" });
+  await askBox(page).fill("What is the LTV for gold loans and how long can a bullet loan run?");
+  await askBtn(page).click();
+  const answer = lastAnswer(page);
   await expect(answer.locator(".section-q")).toHaveCount(2);
   await answer.getByText(/How this answer was made/).click();
   await expect(answer.locator(".workflow li").filter({ hasText: /verifier\.check|cache\.hit/ }).first()).toBeVisible();
@@ -96,12 +141,12 @@ test("mic: a second press stops listening immediately", async ({ page }) => {
     window.SpeechRecognition = window.webkitSpeechRecognition = class { start() {} stop() {} abort() { window.__aborts++; } };
   });
   await page.goto("/#ask");
-  await page.getByRole("button", { name: "Ask by voice" }).click();
-  await expect(page.getByRole("button", { name: "Stop listening" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#voice-status")).toContainText("Listening");
-  await page.getByRole("button", { name: "Stop listening" }).click();
-  await expect(page.getByRole("button", { name: "Ask by voice" })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#voice-status")).not.toContainText("Listening");
+  await askPanel(page).getByRole("button", { name: "Ask by voice" }).click();
+  await expect(askPanel(page).getByRole("button", { name: "Stop listening" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#chat-voice-status")).toContainText("Listening");
+  await askPanel(page).getByRole("button", { name: "Stop listening" }).click();
+  await expect(askPanel(page).getByRole("button", { name: "Ask by voice" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#chat-voice-status")).not.toContainText("Listening");
   expect(await page.evaluate(() => window.__aborts)).toBe(1);
 });
 
@@ -158,9 +203,13 @@ test("sources: verified RBI sources only, each card opens the regulator's page, 
   await expect(page.locator(".kb-doc").first()).toHaveAttribute("target", "_blank");
   await expect(page.locator("#panel-sources")).not.toContainText(/public documents, \d+ sections|knowledge base version|uncertain/);
   await expect(page.locator(".kb-doc", { hasText: "Internal collections" })).toHaveCount(0);
-  await page.getByLabel("Filter sources").fill("gold");
+  await expect(page.locator("#kb-count")).toContainText(/\d+ sources/);
+  await page.getByLabel("Search sources").fill("gold");
   await expect(page.locator(".kb-doc")).not.toHaveCount(total);
   await expect(page.locator(".kb-doc").first()).toContainText(/gold/i);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.locator("#kb-filters select[name=product]").selectOption({ index: 1 });
+  await expect(page.locator("#kb-count")).not.toContainText(`${total} sources`);
   await expectAccessible(page, "sources");
 });
 
@@ -169,7 +218,8 @@ test("status: services × status/metrics matrix, canary answer check passes", as
   await expect(page.locator("#status-summary .overall")).toContainText(/All systems operational|degraded/);
   const matrix = page.getByRole("table", { name: "Service status and key metrics" });
   await expect(matrix).toBeVisible();
-  await expect(matrix.locator("tbody tr:not(.group)")).toHaveCount(9);
+  await expect(matrix.locator("tbody tr:not(.group)")).toHaveCount(10);
+  await expect(matrix.getByRole("row", { name: /Source corpus/ })).toBeVisible();
   await expect(matrix.getByRole("row", { name: /Answer agents/ })).toContainText("Maker–checker approved");
   await expect(matrix.getByRole("row", { name: /Live AI generation/ })).toContainText("Off by design");
   await expect(page.locator("#status-summary")).toContainText("API requests, 24 h");
@@ -195,13 +245,13 @@ test("how to use: interactive steps, Try it fills the box without asking", async
   await expectAccessible(page, "guide");
   await page.getByRole("button", { name: "Try this question" }).click();
   await expect(page).toHaveURL(/#ask$/);
-  await expect(page.getByLabel("Your question")).toHaveValue(/gold loan/);
-  await expect(page.getByRole("article", { name: "Answer" })).toHaveCount(0);
+  await expect(askBox(page)).toHaveValue(/gold loan/);
+  await expect(askPanel(page).getByRole("article", { name: "Answer" })).toHaveCount(0);
 });
 
 test("footer pages open in the same tab: About, Disclaimer, Privacy, Licence, Version history", async ({ page }) => {
   await page.goto("/");
-  const pages = [["About", "About Lending Atlas", "banks, NBFCs and fintechs"], ["Disclaimer", "Disclaimer", "isn't legal, regulatory"], ["Privacy", "Privacy", "deleted automatically after 30 days"], ["Licence", "Licence", "MIT licence"], ["Version history", "Version history", "1.1.0"]];
+  const pages = [["About", "About Lending Atlas", "banks, NBFCs and fintechs"], ["Disclaimer", "Disclaimer", "isn't legal, regulatory"], ["Privacy", "Privacy", "deleted automatically after 30 days"], ["Licence", "Licence", "Proprietary software"], ["Version history", "Version history", "1.2.0"]];
   for (const [link, heading, text] of pages) {
     await page.locator("footer").getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
@@ -225,7 +275,7 @@ test("tabs: keyboard navigation with arrow keys and deep links", async ({ page, 
   await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "How to use" })).toBeFocused();
   await page.keyboard.press("/");
-  await expect(page.getByLabel("Your question")).toBeFocused();
+  await expect(askBox(page)).toBeFocused();
 });
 
 test("theme menu: choose Light, persists, then Dark", async ({ page }) => {

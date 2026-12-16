@@ -7,7 +7,9 @@
 | Daily (automatic) | `smoke.yml` checks production; the cron purges rows older than `LOG_RETENTION_DAYS` |
 | Weekly | Read 👎 feedback and "not in KB" questions (queries in [OBSERVABILITY.md](OBSERVABILITY.md#stored-logs-d1)); triage into KB fixes or golden-set cases. Merge Dependabot PRs that pass CI |
 | Monthly | Check RBI's site for new or amended directions affecting KB documents; re-verify any document older than `KB_STALE_DAYS` (120). Status and the build warn when one is stale |
-| Each release | The release checklist below |
+| Daily during the first corpus load (3 runs) | `npm run corpus:load:remote`, at least 24 hours after the previous run, until it prints "✓ corpus fully loaded". After day 1, note the "measured: … per passage" line. Then check `/api/health` (Source corpus line) and ask one corpus question on the live site |
+| Monthly (corpus) | `npm run corpus:crawl` (add `--refresh` to re-fetch), `npm run corpus:build`, check `corpus-build/report.json` for failures and new withdrawals, then `npm run corpus:load:remote` (only changed documents are written). Record the run in TESTING |
+| Each release | The release checklist below; spot-check 12 corpus passages against the live pages (VERIFICATION) |
 
 ## Releases
 

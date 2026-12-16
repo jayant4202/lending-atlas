@@ -35,16 +35,26 @@ export function makeRerankService(kb, weights = DEFAULT_WEIGHTS) {
       const denom = Math.max(1, groups.length);
       const maxRrf = Math.max(...candidates.map((c) => c.rrf), 1e-9);
       const qBigrams = bigrams(sub.groups.map((g) => g.t));
+      const focusGroups = groups.filter((g) => g.focus);
       const scored = candidates.map((cand) => {
         const f = chunkFeatures(cand.idx);
         const c = kb.chunks[cand.idx];
-        const coverage = groups.filter((g) => covered(g, f.all)).length / denom;
+        const entityOk = Boolean(sub.entity && c.entities?.includes(sub.entity));
+        const cov = (g, set) => covered(g, set) || (entityOk && g.entityTerm);
+        const coverage = groups.filter((g) => cov(g, f.all)).length / denom;
         const heading = groups.filter((g) => covered(g, f.heading)).length / denom;
         const phrase = qBigrams.length ? qBigrams.filter((b) => f.bigrams.has(b)).length / qBigrams.length : 0;
         // Product match counts fully for focused documents and weakly for broad ones tagged with many products.
         const product = sub.products.length && sub.products.some((p) => c.products.includes(p)) ? (c.products.length <= 3 ? 1 : 0.3) : 0;
         const fused = cand.rrf / maxRrf;
-        const score = weights.coverage * coverage + weights.fused * fused + weights.heading * heading + weights.phrase * phrase + weights.product * product;
+        // A withdrawn document may still be retrieved (the presenter warns), but in-force text ranks first.
+        const d = docById.get(c.docId);
+        // Follow-ups: the new words must be covered too, not only the earlier question's.
+        const focus = focusGroups.length ? focusGroups.filter((g) => cov(g, f.all)).length / focusGroups.length : 1;
+        // A named institution type: entity-specific text for another type ranks lower.
+        const entityMismatch = sub.entity && d?.entities?.length && !d.entities.includes(sub.entity);
+        const score = (weights.coverage * coverage + weights.fused * fused + weights.heading * heading + weights.phrase * phrase + weights.product * product)
+          * (d?.status === "withdrawn" ? 0.7 : 1) * (0.7 + 0.3 * focus) * (entityMismatch ? 0.8 : 1);
         return { ...cand, chunkId: c.id, docId: c.docId, coverage, heading, phrase, product, fused, score: Number(score.toFixed(4)) };
       });
       scored.sort((a, b) => b.score - a.score || b.rrf - a.rrf);

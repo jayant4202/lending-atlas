@@ -43,6 +43,10 @@ Please **don't open a public issue**. Use GitHub's private vulnerability reporti
 | HMAC pseudonyms for visitors and IPs; daily-rotating analytics pseudonym | `src/lib/identity.js` | `tests/unit/lib.test.mjs` |
 | RBAC: pre-filter and checker | `src/services/policy.js`, `retrieval.js`, `verifier.js` | `tests/unit/agents.test.mjs`, eval leak count |
 | Grounding checks and evidence labels | `src/services/verifier.js`, `scripts/build-kb.mjs` (metadata validation) | agents and generator unit tests, golden-set eval |
+| Chat context validation: array ≤ 20, each `q` a string ≤ 2 × `MAX_QUERY_CHARS`, control characters stripped, PII masked, injection attempts dropped; context is used for retrieval only | `src/index.js` → `ask()`, `src/services/orchestrator.js` | `tests/unit/corpus.test.mjs`, break-test script |
+| FTS query injection guard: only quoted letter/digit terms (2–40 chars, ≤ 24) reach `MATCH`; all SQL is parameterised | `src/services/corpus.js` | corpus and sources unit tests (SQL-injection string returns nothing and changes nothing) |
+| Sources API: read-only, query length ≤ 100, facet values matched against known values, page clamped | `src/services/sources.js` | sources unit test, e2e |
+| Corpus loader refuses production without `--yes`; writes only through wrangler with the owner's login; never runs in CI | `scripts/corpus/load.mjs` | Manual |
 | Secret scan | `.githooks/pre-commit`, CI `gate` job | CI |
 | SAST | CI `sast` job (Semgrep: javascript, secrets, security-audit) | CI |
 | Dependency audit | CI `gate` job (`npm audit --omit=dev --audit-level=high`), Dependabot | CI |
@@ -94,3 +98,7 @@ Before enabling generation: set a **hard monthly spend limit in the Anthropic Co
 - A WAF rate-limiting rule on `POST /api/ask` (for example 20 per minute per IP) as a second layer above the Worker's own limit.
 - Turnstile widget: create one for `lending-atlas.apps.jayantgoswami.com`, then set `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` and `REQUIRE_TURNSTILE=true`.
 - Restrict who can edit the Worker and D1 database (account members, API tokens scoped to this Worker).
+
+## Licence
+
+Lending Atlas is proprietary software (see [LICENSE](LICENSE)). Security reports are welcome; reporting a vulnerability does not grant a licence to copy or use the code.

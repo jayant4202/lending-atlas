@@ -35,11 +35,17 @@
 | Portfolio 1.10.0: Demos card, home card, case study | Visitors can find it |
 | **1.1.0 shipped (2026-12-16):** redesign, home dashboard glance, How it works, interactive guide, status matrix, verified-only citations, one question per visitor per week, docs split into product and engineering | Owner feedback on 1.0 |
 | Portfolio 1.10.1: positioned as an AI co-pilot; expected-impact case study | Clearer story for visitors |
+| **1.2.0 ready (2026-12-16):** full-text RBI corpus (1,780 documents, 21,115 distinct passages, free-plan load in 3 daily runs), chats with follow-ups on Ask, Sources facets, question meter, mic animation, 8-hue charts with trends, proprietary licence, fixes for the failed 1.1.0 smoke and CI | Owner's 14-point review |
+| **Owner actions for 1.2.0:** move `VISITOR_HASH_KEY` and `PII_KEYRING` from build variables to runtime secrets; push; load the production corpus (SETUP → Source corpus) | Production smoke stays red until the secrets are runtime secrets |
 
-## 4. Next: v1.1 "Sharper answers" (January 2027)
+## 4. Next: v1.3 "Wider and sharper" (January 2027)
 
 | Enhancement | Value |
 |---|---|
+| **NPCI circulars and publications** (UPI, IMPS, NACH, RuPay, BBPS, AePS): PDF text pipeline, page-level references, same verbatim rule. npci.org.in refuses automated requests (403), so it needs an agreed approach: an owner-run fetch from a browser session, a mirror NPCI permits, or a manual upload | Owner request in the 1.2 review; payments coverage |
+| RBI Master Circulars index, draft directions and publications (reports, FAQs) in the corpus; scheduled monthly corpus refresh with a change report | Complete "all topics" coverage; stays current |
+| Corpus answer evaluation: a 40-question golden set over the corpus, with per-entity checks (NBFC vs bank vs UCB) | Measure the new layer the way the curated one is measured |
+| Atomic idempotency reservation for concurrent duplicate POSTs (ISSUES #12) | Two simultaneous identical requests cost one question |
 | **Verify the 10 excluded documents** (5 RBI overviews, 5 infrastructure explainers) against primary sources so they can be cited again (ISSUES #9) | Restores coverage of KFS, forex cards, ombudsman, EMI reset, LOS/LMS and refunds without weakening the verified-only rule |
 | Golden set to 60+ cases, including penal charges, refunds, reconciliation, forex cards and KFS | Measure what we claim to cover |
 | Ontology: late payment ↔ penal charges, EMI delay, and other synonyms from "not in KB" logs (ISSUES #1) | Fewer low-confidence answers |
@@ -48,12 +54,14 @@
 | Show public-only KB counts on the dashboard (ISSUES #3) | Consistency |
 | Relax the IP subject for shared networks (ISSUES #2) | Fewer false "already used" |
 
-## 5. Later: v1.2+ "Generative and extensible" (Q1–Q2 2027)
+## 5. Later: v1.4+ "Generative and extensible" (Q1–Q2 2027)
 
 | Initiative | Notes |
 |---|---|
 | Enable live generation (owner approval, spend controls, Turnstile, live run recorded) | Fluent synthesis while the checker still verifies every claim |
 | Custom knowledge bases: upload your own policies (private, per workspace) | Brief: "custom knowledge base integrations" |
+| API docs and developer guidelines from technology and fintech companies (issuer-neutral `issuer` field and facets are already in place) | Owner direction in the 1.2 review |
+| Server-side chat history for signed-in users (today chats live in the browser only) | Continue on another device |
 | Workflows: guided checklists (launch a credit line on UPI, set up a co-lending arrangement) | Brief: "workflows" |
 | Knowledge graph: entities (product, rule, threshold, system) and relations across documents | Brief: "knowledge graphs"; better multi-hop answers |
 | Semantic embeddings (Workers AI + Vectorize) alongside BM25 | When the KB passes about 2,000 chunks |
@@ -77,6 +85,9 @@
 | Lockfile missing (ISSUES #6) | S3 |
 | Dashboard KB counts include the restricted document (ISSUES #3) | S3 |
 | Linear chunk scan in retrieval; move to postings-only candidate generation past 1,000 chunks | Debt |
+| Concurrent duplicate POSTs with one idempotency key both run (ISSUES #12) | S3 |
+| Corpus titles come from the RBI index, which can differ slightly from the page heading (VERIFICATION 1.2.0) | S3 |
+| Follow-ups over long chains carry earlier wording forward (`contextQuery` grows to 2 × `MAX_QUERY_CHARS`, then is trimmed) | Debt |
 
 ## 8. Risks and dependencies
 
@@ -89,9 +100,12 @@
 | Bot Fight Mode blocks legitimate visitors or CI | Medium | Broken demo | Smoke via workers.dev, VPN test in the launch checklist |
 | Shared-IP visitors blocked by the weekly pass | Medium | Lost demo views | ISSUES #2, v1.1 |
 | D1 outage | Low | Questions paused (fail closed) | Clear message; Status page; reads keep working |
+| Corpus passage is verbatim but the wrong one for the question | Medium | Misleading answer | Entity preference, focus terms for follow-ups, checker, notice on every corpus answer, paragraph link; corpus golden set (Next) |
+| D1 free-plan write limit during corpus loads | High on first load | Load stops for the day | Loader reads D1's own 24-hour write count, keeps 15,000 rows for the app and loads whole documents newest first; each passage stored once; withdrawn text not stored; 4 daily runs on the free plan. Paid plans are not used: if a limit is hit, the workflow is optimised instead. (was: Workers Paid removes it |
+| RBI changes its page layout | Medium | Parse failures | Build reports failures and fails nothing silently; parser unit tests on saved markup |
 
 ## 9. Not doing (and why)
 
 - **Personalised financial or legal advice:** out of scope and risky; the assistant declines.
-- **Scraping RBI automatically into the KB:** every statement needs human verification and paragraph references; automation would undermine the evidence labels.
+- **Scraping into the curated KB:** curated documents stay human-verified. Since 1.2.0 the crawler feeds a separate **corpus** layer that is quoted word for word and labelled `automated-verbatim` on every answer, so the two evidence levels never mix.
 - **Unlimited free use:** the brief limits each visitor to once a week; that also bounds cost.

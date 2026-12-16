@@ -18,7 +18,7 @@ The front end has no dependencies: charts, tooltips, popovers and the voice inte
 
 | Asset | Origin | Licence |
 |---|---|---|
-| `public/favicon.svg` (atlas mark) | Original, made for this project | MIT (this repository) |
+| `public/favicon.svg` (atlas mark) | Original, made for this project | Proprietary, all rights reserved (this repository, see LICENSE) |
 | Fonts | System font stack (no font files shipped) | n/a |
 | Icons in the UI | Unicode characters and inline CSS shapes | n/a |
 | Chart colours | Categorical palette validated for colour-vision deficiency (light and dark), see `public/styles.css` | n/a |
@@ -49,3 +49,12 @@ The Reserve Bank of India's publications are public documents. Lending Atlas quo
 | `internal-collections-sop` (restricted) | Fictional demo SOP to test access control | This repository | uncertain |
 
 Exact source URLs are in each file's front matter under `kb/docs/` and are shown in the app's Sources tab.
+
+## Full-text source corpus (1.2.0)
+
+| Source | What | How obtained | Use |
+|---|---|---|---|
+| Reserve Bank of India, Master Directions (rbi.org.in, `BS_ViewMasDirections.aspx`) | Every Master Direction listed on the RBI index, including withdrawn ones (marked) | `scripts/corpus/crawl.mjs`, one request every 1.2 s with an identifying user agent; cached locally, not committed | Quoted word for word with a link to the RBI page and the paragraph reference |
+| Reserve Bank of India, notifications (`NotificationUser.aspx`) | Notifications, amendment directions and circulars in the crawled id range | Same | Same |
+
+The text belongs to its publisher; Lending Atlas stores it to search and quote it with attribution, and the publisher's page remains the authoritative version. Nothing from the corpus is committed to the repository or shipped in the front end. NPCI material is not included yet (ISSUES #13).

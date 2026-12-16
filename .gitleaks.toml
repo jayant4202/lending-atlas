@@ -1,0 +1,10 @@
+# Gitleaks configuration (CI scans the full history; the pre-commit hook scans staged changes).
+# Default rules stay on. The allowlist names exact fake test values only — never a path or a pattern
+# broad enough to hide a real key.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake fixture removed in v1.2.0 but still present in earlier commits (tests/helpers/gateway.mjs)"
+regexTarget = "match"
+regexes = ['''test-visitor-key-0123456789abcdef''']

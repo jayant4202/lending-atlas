@@ -52,6 +52,20 @@ Lending Atlas is one Cloudflare Worker that serves a static UI and a JSON API. I
 
 Each service is documented in [engineering/SERVICES.md](SERVICES.md). The workflow and its maker–checker rules are in [engineering/AGENTIC-WORKFLOWS.md](AGENTIC-WORKFLOWS.md).
 
+### Corpus agent (1.2.0)
+
+`src/services/corpus.js` is a service on the bus like the others. For each sub-question it plans FTS5 queries from strictest to loosest and stops once one finds `CORPUS_MIN_HITS` passages: every concept (AND), then the same with the most common concept dropped, one at a time (up to four), then any of the rare words. Commonness comes from `corpus_term`. An OR of common words is never run, because ranking it scores every passage that contains any of them (25,068 for one broad question, against 18 for the strict query), and D1 counts those rows read. Each passage is stored once (`corpus_text`); after one catalogue read for all documents the passages appear in, the agent picks each passage's place: in force (drafts only when the question says "draft"), for the institution type the question names, newest first. It returns passages with their document metadata. The orchestrator merges them into a **request-local view** of the index (`overlayKb` in `src/services/index.js`: curated chunks plus these passages, vectors computed on the fly) and re-binds retrieval, rerank, composer, verifier and generator to it (`bus.rebind`). Retrieval then fuses three rankings with RRF: BM25 and hashed vectors over the whole view, plus the FTS5 order of the corpus passages. Nothing else changes: the no-guess gate, the extractive maker and the checker see one index. If D1 fails or the deadline passes, the corpus step is skipped and the answer uses the curated index; Status reports *degraded*.
+
+```
+ crawl.mjs ─► .corpus-cache/ ─► build.mjs (parse-rbi, tags) ─► corpus-build/ ─► load.mjs ─► D1 corpus_* (+FTS5)
+                                                                                         │
+ POST /api/ask ─► planner ─► policy ─► corpus agent ─► overlay view ─► retrieval (3 legs, RRF) ─► … ─► checker
+```
+
+### Chat context (1.2.0)
+
+The browser keeps chats; the server is stateless. A request may carry `context` (earlier questions, validated and PII-masked). If the new question is a follow-up, the planner analyses the combined text for **retrieval only**; the new question's own terms are marked as focus terms for rerank and the composer, and a newly named institution type replaces the earlier one. The response returns `resolvedQuery` (shown) and `contextQuery` (stored by the browser for the next turn). Context never reaches the composer as text, so it can't become a claim.
+
 ## Request flow: `POST /api/ask`
 
 1. **Gateway checks:** same origin, JSON, body ≤ 4 KB, question 1–400 characters. Production without `VISITOR_HASH_KEY` returns 503.

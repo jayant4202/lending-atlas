@@ -2,7 +2,16 @@
 
 The knowledge base (KB) is a folder of Markdown files under `kb/`, compiled at build time into a search index. It is the only thing Lending Atlas answers from. Governance and curation policy for product owners: [product/KB-GOVERNANCE.md](KB-GOVERNANCE.md). What has been verified: [VERIFICATION.md](../engineering/VERIFICATION.md).
 
-## Contents (v1.1.0, KB version `15727a3435a6`)
+## Two layers (since 1.2.0)
+
+| Layer | What | Verification | Where |
+|---|---|---|---|
+| **Curated** | 12 hand-written documents with front matter, section evidence levels and golden-set cases | Human, against the primary text (`sourced`) | `kb/`, compiled into the Worker |
+| **Corpus** | 1,780 RBI documents (466 master directions, 448 amendments, 771 notifications, 95 master circulars); 1,394 in force searchable, 386 withdrawn listed only; 21,115 distinct passages (table fragments and sign-offs dropped) | Automated, verbatim (`automated-verbatim`); spot-checked each release | D1 `corpus_*` tables, built by `scripts/corpus/` |
+
+Both layers are quoted word for word. Curated documents rank first where they match; corpus answers carry a notice. Withdrawn corpus documents are kept for Sources but never searched; a withdrawn curated document (Digital Lending Directions 2025) stays retrievable with a notice. The `issuer` and `source` fields are publisher-neutral, so API documentation and guidelines from technology and fintech companies can be added as new sources without schema changes. How to refresh the corpus: [SETUP → Source corpus](../engineering/SETUP.md#source-corpus-build-and-load).
+
+## Curated contents (v1.1.0, KB version `15727a3435a6`)
 
 **Only verified text is cited.** Since 1.1.0 the build leaves out every section of a public document below `KB_MIN_EVIDENCE` (default `sourced`), and the checker refuses any public passage below `CITE_MIN_EVIDENCE`. The source files stay in `kb/` so they can be verified and brought back.
 

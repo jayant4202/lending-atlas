@@ -8,7 +8,7 @@
 import { words, tokenize, stem, isStopWord, normalize } from "../lib/text.js";
 import { redactPII } from "../lib/pii.js";
 
-const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|all)\b.{0,40}\b(instruction|prompt|rule)s?\b|\b(system prompt|developer message|jailbreak|act as|you are now|pretend to be)\b/i;
+export const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|all)\b.{0,40}\b(instruction|prompt|rule)s?\b|\b(system prompt|developer message|jailbreak|act as|you are now|pretend to be)\b/i;
 const TIME_SENSITIVE = /\b(today|current(?:ly)?|latest|now|this (?:week|month|year)|recent(?:ly)?|live|real[- ]time)\b/i;
 // Requests for a personal product pick or investment advice: explained, not answered (no advice).
 const ADVICE = /\b(best|top \d+|cheapest|recommend(?:ed|ation)?)\b.{0,40}\b(card|loan|wallet|bank|nbfc|app|lender|product|stock|fund|scheme|rate)s?\b|\bshould i (?:buy|get|choose|take|apply|invest|pick)\b|\bwhich (?:card|loan|bank|lender|app|fund)s? (?:should|to)\b/i;
