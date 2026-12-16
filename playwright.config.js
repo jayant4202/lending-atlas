@@ -17,6 +17,9 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // The post-deploy suite (tests/live) also runs here, against the local Worker, so a UI change that
+    // would break the production gate fails before release (it did in 1.2.0).
+    { name: "live-suite", testDir: "tests/live", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
     { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },

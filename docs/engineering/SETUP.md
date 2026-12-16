@@ -194,7 +194,7 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `LOG_RETENTION_DAYS` | 30 | 1–400 | Daily purge (cron `23 3 * * *` UTC) |
 | `VOICE_INPUT` | true | bool | Shows the microphone button where the browser supports it |
 | `VOICE_LANG` | en-IN | BCP 47 | |
-| `WEB_ANALYTICS` | false | bool | Allows Cloudflare Web Analytics in the CSP |
+| `WEB_ANALYTICS` | false | bool | `false`: HTML is sent with `Cache-Control: no-transform`, so the Cloudflare edge doesn't inject the Web Analytics beacon (the Privacy page promises no tracking). `true`: allows the beacon's hosts in the CSP and lets the edge inject it; you'd also need the inline snippet's hash in `script-src` and a Privacy page update |
 | `CLIENT_TIMEOUT_MS` | 15000 | 3000–60000 | Browser request timeout before "connection" message |
 
 ### Build-time variables

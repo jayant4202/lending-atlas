@@ -124,6 +124,24 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 
 ## Part 3: Test results by release
 
+### v1.2.1 (2026-12-16), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**, unchanged: recall@4 1.0, MRR 0.972, faithfulness 1.0, leaks 0, p95 1.05 ms | `npm run build` |
+| Unit, service, integration | **79 / 79 passed** | `node --test tests/unit` |
+| End-to-end | **121 passed, 2 skipped, 0 failed** (24 tests × 5 profiles + 3 live-suite tests on the local Worker) | Playwright against `wrangler dev` + fresh local D1 |
+| New checks | Background centre band (y 330–570) has no nodes; `body.busy` on while `/api/ask` is held, off after the answer; HTML `Cache-Control` contains `no-transform`; live suite visits 7 tabs and 5 footer pages | `app.spec.js`, `resilience.spec.js`, `tests/live` |
+| Accessibility (axe) | **0 serious or critical** | Inside the e2e run |
+| Lighthouse (desktop, local) | Home, Dashboard, How to use: **1 / 1 / 1 / 1** (performance, accessibility, best practices, SEO). Home's first cold run returned no performance score; two reruns 1.0 (LCP 305 ms, TBT 0, CLS 0.043). Script 27.9 kB, total 55.2 kB | `lighthouse` CLI against the e2e Worker |
+| Browser check | New background in dark and light at 1440 × 900: rails edge to edge, centre clear, no hooks at the ends (two generator defects found and fixed); busy state toggles during a real question | Built-in browser on `localhost:8799` (full corpus) |
+| Fixed live suite, read-only against production (1.2.0) | Health **pass**; home test **fails only on the 2 beacon console errors**, which 1.2.1 removes; the question test was not run (it spends production's weekly question) | `test:live --grep-invert "real question"` |
+| Production smoke and live suite on 1.2.1 | **Not run**: after the owner's push | CI |
+
+#### Defects found this cycle
+
+Live suite tied to marketing copy and an ambiguous label (2 failures × 2 browsers in run 49779686979); Web Analytics beacon injected and blocked by the CSP; live suite never ran before release; background generator drew hooked rail ends (wrong control points), caught in the browser check. All fixed.
+
 ### v1.2.0 (2026-12-16), pre-release, local
 
 | Gate | Result | Evidence |

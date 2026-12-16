@@ -55,6 +55,13 @@ export default {
       traceparent: trace.traceparent,
       "x-trace-id": trace.traceId,
     });
+    // With Web Analytics off, stop the Cloudflare edge injecting its beacon into HTML: the CSP would block it
+    // (two console errors per page view) and the Privacy page promises no tracking. no-transform is the
+    // documented opt-out; it only stops the edge rewriting the page, caching is unchanged.
+    if (!cfg.webAnalytics && (response.headers.get("content-type") || "").startsWith("text/html")) {
+      const cc = response.headers.get("cache-control");
+      if (!/no-transform/i.test(cc || "")) response.headers.set("cache-control", cc ? `${cc}, no-transform` : "no-transform");
+    }
     if (state.setCookie) response.headers.append("set-cookie", state.setCookie);
 
     const fields = { ...requestFields(request, url, trace), route: state.route, status: response.status, duration_ms: Date.now() - started, visitor_hash: state.visitor, error_code: state.errorCode };

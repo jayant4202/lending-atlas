@@ -36,6 +36,7 @@
 | **1.1.0 shipped (2026-12-16):** redesign, home dashboard glance, How it works, interactive guide, status matrix, verified-only citations, one question per visitor per week, docs split into product and engineering | Owner feedback on 1.0 |
 | Portfolio 1.10.1: positioned as an AI co-pilot; expected-impact case study | Clearer story for visitors |
 | **1.2.0 ready (2026-12-16):** full-text RBI corpus (1,780 documents, 21,115 distinct passages, free-plan load in 3 daily runs), chats with follow-ups on Ask, Sources facets, question meter, mic animation, 8-hue charts with trends, proprietary licence, fixes for the failed 1.1.0 smoke and CI | Owner's 14-point review |
+| **1.2.1 ready (2026-12-16):** fixes the failed 1.2.0 live suite (copy-bound selectors, ambiguous label), stops Cloudflare injecting its analytics beacon, runs the live suite before release, and replaces the background with quiet edge rails that speed up while answering | 1.2.0 smoke run 49779686979; owner feedback on the background |
 | **Owner actions for 1.2.0:** move `VISITOR_HASH_KEY` and `PII_KEYRING` from build variables to runtime secrets; push; load the production corpus (SETUP → Source corpus) | Production smoke stays red until the secrets are runtime secrets |
 
 ## 4. Next: v1.3 "Wider and sharper" (January 2027)

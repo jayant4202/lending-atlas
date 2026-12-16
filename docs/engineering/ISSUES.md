@@ -24,6 +24,14 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 18 | L | Health and Status read the corpus catalogue's passage count (about 1,800 rows read per health call) and show per-document passages (29,855), not distinct (21,115) | Cosmetic; 1,800 rows per call is far inside 5 million a day | Cache the figure per isolate (v1.3) |
 | 10 | L | Firefox's Playwright browser crashes ("Page crashed") when `getByLabel` on the Home question box is followed by an axe scan. Not reproducible in a normal Firefox | Test-only | The Home test uses the `#q` selector; a comment in `tests/e2e/app.spec.js` points here. Re-check when Playwright's Firefox is updated |
 
+## Resolved in v1.2.1
+
+| Issue | Cause | Fix |
+|---|---|---|
+| 1.2.0 live browser suite failed (home page test, question test; Chromium and iPhone) | Test used the 1.0 headline and an ambiguous label after the Ask chat added a second question box | Stable ids and roles; limit notice matched by `data-code` |
+| Two console errors on every production page view | Cloudflare Web Analytics auto-injection, blocked by the CSP | `Cache-Control: no-transform` on HTML while `WEB_ANALYTICS=false` |
+| Live-suite breakage only visible after deploy | Suite ran only against production | `live-suite` Playwright project in the pre-release e2e gate |
+
 ## Resolved during v1.0.0 development
 
 | Issue | Cause | Fix |

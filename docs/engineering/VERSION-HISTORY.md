@@ -6,10 +6,51 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [1.2.1](#121--post-deploy-fixes-and-a-lean-background) | 2026-12-16 | Fix the failed 1.2.0 live suite; stop beacon injection; edge-only animated background | 1.10.1 (no change needed) |
 | [1.2.0](#120--full-text-corpus-and-chats) | 2026-12-16 | Full-text RBI corpus; chats with follow-ups; Sources facets; fixes for 1.1.0 smoke and CI | 1.10.1 (no change needed) |
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 1.2.1 — Post-deploy fixes and a lean background
+
+**Goal.** The 1.2.0 production smoke run ([49779686979](https://github.com/jayant4202/lending-atlas/actions/runs/49779686979)) passed its shell checks and deployed commit `bd40b91` correctly, but the live browser suite failed. Fix every cause, make sure this class of failure is caught before release, and replace the background, which pulled the eye to an "AI" hexagon in the centre.
+
+### What failed and why
+
+| Failure | Cause | Fix |
+|---|---|---|
+| *home page loads…* (Chromium, iPhone) | Test asserted the old headline "Ask about lending"; 1.1.0 changed it to "Know the rule before you build it." | Assert structure (Home's h1, `#q`, each tab's panel and h1) by id and role, not copy |
+| *one real question…* (Chromium, iPhone) | `getByLabel("Your question")` matches two boxes since the Ask tab became a chat | Scope to `#panel-home #q` and `#ask-btn` |
+| Hidden behind the first failure | Cloudflare Web Analytics auto-injected its beacon (inline script + `static.cloudflareinsights.com`); the CSP blocked both, so every page view logged two console errors | `no-transform` on HTML when `WEB_ANALYTICS=false` (Cloudflare's documented opt-out). Verified by running the fixed suite read-only against production: the console check caught exactly these two errors |
+| Process gap | The live suite only ran after deploy, against production | Playwright project `live-suite` runs `tests/live` against the local Worker in the CI e2e gate |
+
+### What shipped
+
+- `tests/live/live.spec.js` rewritten (stable selectors, all 7 tabs and 5 footer pages, `pageerror` captured, limit notice by `data-code`, `no-transform` asserted). Error cards carry `data-code`.
+- `src/index.js`: HTML responses get `no-transform` unless `WEB_ANALYTICS=true`.
+- Background: `scripts/gen-background.mjs` generates the SVG (four rails on smooth, edge-to-edge curves; seven nodes placed exactly on the rails; six packets). CSS: slower ambient flow (6–8 s), node pulses staggered over 12 s, `body.busy` speeds flows to 1.6–2.2 s while `/api/ask` is in flight (one counter in the `api()` helper covers Home and Ask), nodes and packets hidden below 720 px. Removed: centre hexagon, "AI" text, pulse rings, radial glow and their tokens.
+
+### Verification
+
+Full results: [TESTING.md → v1.2.1](TESTING.md#v121-2026-12-16-pre-release-local). Summary: unit 79/79; eval unchanged (MRR 0.972, faithfulness 1.0); e2e **121 passed**, 2 skipped (118 + 3 live-suite tests); new checks for the clear centre, the busy state and `no-transform`; Lighthouse 1.0 on performance, accessibility, best practices and SEO for Home, Dashboard and How to use; browser check in dark and light at 1440 × 900. Read-only live run against production (1.2.0) with the fixed suite: health passes; the home test fails only on the beacon errors, which this release removes. **Not verified:** CI on GitHub, the 1.2.1 deploy, the post-deploy smoke and live suite.
+
+### Optimised (measured)
+
+| What | Before (1.2.0) | After (1.2.1) |
+|---|---|---|
+| Background markup | 4,400 bytes, 7 rails, 9 packets, core with 2 rings | 3,375 bytes (−23%), 4 rails, 6 packets, no core |
+| Animated elements | 7 flows + 9 packets + 2 rings, always the same speed | 4 flows + 6 packets; faster only while answering |
+| Script / total page weight (Lighthouse transfer) | — | 27.9 kB / 55.2 kB (budgets 120 / 300 kB) |
+| Console errors per production page view | 2 (blocked beacon) | 0 expected after deploy |
+| Dead code removed | — | core, ring and glow styles and the `--bg-glow` token |
+
+### Rollback
+
+Return to **1.2.0** (commit `bd40b91`): Cloudflare → Workers & Pages → lending-atlas → Deployments → 1.2.0 → **Rollback**, then revert the 1.2.1 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Side effects:** the beacon is injected again (2 console errors per page view) and the 1.2.0 live suite fails again; neither affects answers. No data, secrets or config change in either direction.
+- **Linked system:** none.
 
 ## 1.2.0 — Full-text corpus and chats
 

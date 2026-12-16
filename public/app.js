@@ -41,7 +41,17 @@ class ApiError extends Error {
     this.traceId = e.traceId || null;
   }
 }
-async function api(path, { method = "GET", body, headers = {}, timeoutMs = CFG.client.timeoutMs } = {}) {
+// While an answer is being worked out the background rails speed up (body.busy, CSS only).
+let busyCount = 0;
+const setBusy = (d) => { busyCount = Math.max(0, busyCount + d); document.body.classList.toggle("busy", busyCount > 0); };
+
+async function api(path, opts = {}) {
+  const asking = path === "/api/ask";
+  if (asking) setBusy(1);
+  try { return await request(path, opts); } finally { if (asking) setBusy(-1); }
+}
+
+async function request(path, { method = "GET", body, headers = {}, timeoutMs = CFG.client.timeoutMs } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res;
@@ -350,7 +360,7 @@ async function ask(q, key) {
 }
 
 function renderError(err, retry) {
-  const card = el("div", { class: "error-card", role: "alert" },
+  const card = el("div", { class: "error-card", role: "alert", "data-code": err.code || "error" },
     el("strong", { text: err.code === "weekly_limit" ? "You've used this week's free question" : err.code === "daily_capacity" ? "Demo capacity reached" : err.status === 0 ? "Connection problem" : err.status >= 500 ? "Service temporarily unavailable" : "Couldn't answer that" }),
     el("p", { text: err.message }));
   if (err.extra?.retryAt) card.append(el("p", { text: `You can ask again from ${when(err.extra.retryAt)}. Meanwhile, the Dashboard, Sources, How it works and How to use tabs stay available.` }));

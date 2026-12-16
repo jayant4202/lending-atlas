@@ -34,6 +34,7 @@ Please **don't open a public issue**. Use GitHub's private vulnerability reporti
 | Control | Where | Tested by |
 |---|---|---|
 | Security headers (CSP, HSTS 2y preload, nosniff, Referrer-Policy, Permissions-Policy `microphone=(self)`, COOP, CORP, frame denial) | `src/lib/http.js` | `tests/unit/gateway.test.mjs`, `tests/e2e/resilience.spec.js`, `scripts/smoke.sh` |
+| No edge script injection: HTML sent with `Cache-Control: no-transform` while `WEB_ANALYTICS=false` (since 1.2.1) | `src/index.js` | `tests/e2e/resilience.spec.js`, `tests/live/live.spec.js` |
 | Same-origin POST, JSON only, body-size cap, query-length cap | `src/index.js` → `ask()` | gateway unit tests, e2e, smoke |
 | Weekly pass, global ceiling, fails closed | `src/services/quota.js` | `tests/unit/gateway.test.mjs` (quota, outage), e2e weekly-limit test |
 | Per-visitor API rate limit (fails open for reads if the counter store errors; the question quota still fails closed) | `src/lib/identity.js`, `src/index.js` | gateway unit tests |

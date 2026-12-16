@@ -17,6 +17,9 @@ test("home: assistant plus a dashboard glance; no tagline, no portfolio link, no
   await expect(page.locator("footer")).not.toContainText(/portfolio|jayantgoswami\.com/i);
   await expect(page.locator("body")).not.toContainText(/commit [0-9a-f]{7}|knowledge base [0-9a-f]{12}/);
   await expect(page.locator(".bg svg")).toBeAttached();
+  // The background stays at the edges: no element sits in the centre band where the content is.
+  const centre = await page.locator(".bg .node").evaluateAll((ns) => ns.filter((n) => { const y = n.transform.baseVal.consolidate().matrix.f; return y > 330 && y < 570; }).length);
+  expect(centre).toBe(0);
   await expectAccessible(page, "home");
   expect(errors).toEqual([]);
 });
@@ -97,8 +100,14 @@ test("chats: follow-up keeps context; rename, new chat, switch back, reload and 
 test("Home keeps its own single answer; Ask chats don't replace it", async ({ page }) => {
   await page.goto("/");
   await page.locator("#q").fill("When does a term loan become an NPA?");
+  // The background rails speed up only while an answer is being worked out.
+  let release; const held = new Promise((r) => { release = r; });
+  await page.route("**/api/ask", async (route) => { await held; await route.continue(); });
   await page.locator("#ask-btn").click();
+  await expect(page.locator("body")).toHaveClass(/\bbusy\b/);
+  release();
   await expect(page.locator("#panel-home").getByRole("article", { name: "Answer" })).toBeVisible();
+  await expect(page.locator("body")).not.toHaveClass(/\bbusy\b/);
   await page.getByRole("tab", { name: "Ask" }).click();
   await expect(askPanel(page).locator("#chat-thread > li")).toHaveCount(0);
 });

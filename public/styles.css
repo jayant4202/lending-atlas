@@ -18,7 +18,7 @@
   --grid: rgba(148, 163, 184, .14); --shadow: 0 10px 34px rgba(0, 0, 0, .45);
   /* background art */
   --bg-dot: rgba(148, 163, 184, .13); --bg-rail: rgba(129, 140, 248, .22); --bg-flow: rgba(45, 212, 191, .55); --bg-node: rgba(148, 163, 184, .3); --bg-halo: rgba(16, 24, 44, .45);
-  --bg-p1: #2dd4bf; --bg-p2: #fbbf24; --bg-p3: #818cf8; --bg-glow: rgba(45, 212, 191, .10);
+  --bg-p1: #2dd4bf; --bg-p2: #fbbf24; --bg-p3: #818cf8;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
@@ -30,7 +30,7 @@
   --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
   --grid: rgba(15, 23, 42, .08); --shadow: 0 10px 28px rgba(16, 24, 40, .1);
   --bg-dot: rgba(15, 23, 42, .09); --bg-rail: rgba(79, 70, 229, .16); --bg-flow: rgba(15, 118, 110, .45); --bg-node: rgba(71, 85, 105, .45); --bg-halo: rgba(255, 255, 255, .75);
-  --bg-p1: #0f766e; --bg-p2: #d97706; --bg-p3: #4f46e5; --bg-glow: rgba(15, 118, 110, .07);
+  --bg-p1: #0f766e; --bg-p2: #d97706; --bg-p3: #4f46e5;
   color-scheme: light;
 }
 @media (prefers-color-scheme: light) {
@@ -43,7 +43,7 @@
     --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
     --grid: rgba(15, 23, 42, .08); --shadow: 0 10px 28px rgba(16, 24, 40, .1);
     --bg-dot: rgba(15, 23, 42, .09); --bg-rail: rgba(79, 70, 229, .16); --bg-flow: rgba(15, 118, 110, .45); --bg-node: rgba(71, 85, 105, .45); --bg-halo: rgba(255, 255, 255, .75);
-    --bg-p1: #0f766e; --bg-p2: #d97706; --bg-p3: #4f46e5; --bg-glow: rgba(15, 118, 110, .07);
+    --bg-p1: #0f766e; --bg-p2: #d97706; --bg-p3: #4f46e5;
     color-scheme: light;
   }
 }
@@ -76,22 +76,25 @@ input, select, textarea { background: var(--surface-solid); border: 1px solid va
 /* ---------- background ---------- */
 .bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .bg svg { width: 100%; height: 100%; display: block; }
+/* Lean, peripheral motion: four payment rails along the top and bottom edges, nothing in the
+   centre where the content sits. Flows speed up while a question is being answered (body.busy). */
 .bg .dot { fill: var(--bg-dot); }
-.bg .glow-in { stop-color: var(--bg-glow); } .bg .glow-out { stop-color: var(--bg-glow); stop-opacity: 0; }
-.bg .rails use { fill: none; stroke: var(--bg-rail); stroke-width: 1.4; }
-.bg .flows use { fill: none; stroke: var(--bg-flow); stroke-width: 1.6; stroke-dasharray: 4 22; stroke-linecap: round; animation: flow 3.6s linear infinite; }
-.bg .flows use:nth-child(even) { animation-duration: 4.8s; animation-direction: reverse; }
-@keyframes flow { to { stroke-dashoffset: -260; } }
+.bg .rails use { fill: none; stroke: var(--bg-rail); stroke-width: 1.2; }
+.bg .flows use { fill: none; stroke: var(--bg-flow); stroke-width: 1.4; stroke-dasharray: 3 28; stroke-linecap: round; opacity: .7; animation: flow 6s linear infinite; transition: opacity .6s; }
+.bg .flows use:nth-child(even) { animation-duration: 8s; animation-direction: reverse; }
+@keyframes flow { to { stroke-dashoffset: -310; } }
 .bg .pkts .p1 { fill: var(--bg-p1); } .bg .pkts .p2 { fill: var(--bg-p2); } .bg .pkts .p3 { fill: var(--bg-p3); }
-.bg .nodes path, .bg .nodes rect, .bg .nodes circle:not(.halo) { fill: none; stroke: var(--bg-node); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.bg .nodes .halo { fill: var(--bg-halo); stroke: var(--bg-rail); stroke-width: 1.2; }
-.bg .glyph { fill: var(--bg-node); font: 700 18px var(--sans); }
-.bg .glyph-sm { fill: var(--bg-node); font: 700 8px var(--sans); }
-.bg .core .hex { fill: var(--bg-halo); stroke: var(--bg-p1); stroke-width: 2; }
-.bg .core-txt { fill: var(--bg-p1); font: 800 22px var(--sans); letter-spacing: .04em; }
-.bg .core .ring { fill: none; stroke: var(--bg-p1); stroke-width: 1.4; transform-origin: 0 0; transform-box: fill-box; opacity: 0; animation: ring 4s ease-out infinite; }
-.bg .core .r-b { animation-delay: 2s; }
-@keyframes ring { 0% { transform: scale(.7); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
+.bg .pkts circle { opacity: .75; }
+.bg .node path, .bg .node rect, .bg .node circle:not(.halo) { fill: none; stroke: var(--bg-node); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.bg .node .halo { fill: var(--bg-halo); stroke: var(--bg-rail); stroke-width: 1; animation: node 12s ease-in-out infinite; }
+.bg .n-card .halo { animation-delay: -2s; } .bg .n-doc .halo { animation-delay: -4s; } .bg .n-chart .halo { animation-delay: -6s; }
+.bg .n-rupee .halo { animation-delay: -8s; } .bg .n-upi .halo { animation-delay: -10s; } .bg .n-shield .halo { animation-delay: -1s; }
+@keyframes node { 0%, 80%, 100% { stroke: var(--bg-rail); } 88% { stroke: var(--bg-p1); } }
+.bg .glyph { fill: var(--bg-node); font: 700 13px var(--sans); }
+.bg .glyph-sm { fill: var(--bg-node); font: 700 6px var(--sans); }
+body.busy .bg .flows use { opacity: 1; animation-duration: 1.6s; }
+body.busy .bg .flows use:nth-child(even) { animation-duration: 2.2s; }
+@media (max-width: 720px) { .bg .node, .bg .pkts { display: none; } }
 
 /* ---------- header ---------- */
 .top { display: flex; align-items: center; gap: var(--s4); padding: var(--s3) var(--s5); border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }

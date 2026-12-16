@@ -79,6 +79,8 @@ test("security headers and API contracts on the real Worker", async ({ request }
   expect(h["strict-transport-security"]).toContain("max-age=");
   expect(h["permissions-policy"]).toContain("microphone=(self)");
   expect(h["x-trace-id"]).toMatch(/^[0-9a-f]{32}$/);
+  // Web Analytics is off: the edge must not inject its beacon (blocked by the CSP, and no tracking is promised).
+  expect(h["cache-control"]).toContain("no-transform");
   const bad = await request.post("/api/ask", { headers: { "content-type": "application/json", origin: "https://evil.example" }, data: { q: "npa" } });
   expect(bad.status()).toBe(403);
   const cfg = await (await request.get("/api/config")).json();
