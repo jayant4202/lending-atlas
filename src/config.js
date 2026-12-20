@@ -88,6 +88,8 @@ export function loadConfig(env = {}) {
     voiceInput: bool(env.VOICE_INPUT, true),
     voiceLang: str(env.VOICE_LANG, "en-IN"),
     webAnalytics: bool(env.WEB_ANALYTICS, false),
+    // Only paths that exist in public/ reach the assets binding; anything else is a 404 from the Worker.
+    strictAssetPaths: bool(env.STRICT_ASSET_PATHS, true),
     clientTimeoutMs: int(env.CLIENT_TIMEOUT_MS, 15000, 3000, 60000),
     corsOrigins: list(env.CORS_ORIGINS, []),
     examples: list(env.EXAMPLE_QUESTIONS, [

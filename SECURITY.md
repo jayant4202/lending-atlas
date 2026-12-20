@@ -35,6 +35,7 @@ Please **don't open a public issue**. Use GitHub's private vulnerability reporti
 |---|---|---|
 | Security headers (CSP, HSTS 2y preload, nosniff, Referrer-Policy, Permissions-Policy `microphone=(self)`, COOP, CORP, frame denial) | `src/lib/http.js` | `tests/unit/gateway.test.mjs`, `tests/e2e/resilience.spec.js`, `scripts/smoke.sh` |
 | No edge script injection: HTML sent with `Cache-Control: no-transform` while `WEB_ANALYTICS=false` (since 1.2.1) | `src/index.js` | `tests/e2e/resilience.spec.js`, `tests/live/live.spec.js` |
+| Unknown paths answered with a 404 (no SPA fallback): only files in `public/` reach the assets binding; unknown `/api` routes 404 before any D1 call (since 1.2.3) | `src/index.js`, `scripts/build-kb.mjs`, `wrangler.jsonc` | `tests/unit/gateway.test.mjs`, `scripts/smoke.sh` |
 | Linear-time PII redaction (no polynomial regex on request or log text; CodeQL `js/polynomial-redos`) (since 1.2.2) | `src/lib/pii.js` → `redactEmails()` | `tests/unit/lib.test.mjs` |
 | Code scanning: GitHub CodeQL default setup on every push, alongside Semgrep in CI; alerts triaged each release | GitHub → Security → Code scanning | 1.2.2 fixed alerts 1–4 |
 | Same-origin POST, JSON only, body-size cap, query-length cap | `src/index.js` → `ask()` | gateway unit tests, e2e, smoke |

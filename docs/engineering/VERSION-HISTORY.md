@@ -6,12 +6,54 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [1.2.3](#123--scanner-probes-get-a-real-404) | 2026-12-21 | Close the six Cloudflare "potential vulnerability scan" issues: unknown paths 404 without assets or D1 | 1.10.1 (no change needed) |
 | [1.2.2](#122--code-scanning-fixes) | 2026-12-21 | Fix the four CodeQL alerts (ReDoS in PII redaction, dynamic method call, two HTML-filter regexes) | 1.10.1 (no change needed) |
 | [1.2.1](#121--post-deploy-fixes-and-a-lean-background) | 2026-12-16 | Fix the failed 1.2.0 live suite; stop beacon injection; edge-only animated background | 1.10.1 (no change needed) |
 | [1.2.0](#120--full-text-corpus-and-chats) | 2026-12-16 | Full-text RBI corpus; chats with follow-ups; Sources facets; fixes for 1.1.0 smoke and CI | 1.10.1 (no change needed) |
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 1.2.3 — Scanner probes get a real 404
+
+Cloudflare Workers → lending-atlas → Issues listed six *PotentialVulnerabilityScan* issues (handled, not crashes), all from automated scanners (Netherlands, "Chrome 126 on Windows" / "Mozilla/5.0"), first seen 16 Dec, last 20 Dec 17:46 UTC, on version `82b4aa9e`:
+
+| Issue | Family | Risk shown | Hits | Sample paths | What the evidence showed |
+|---|---|---|---|---|---|
+| 099ee958… | secret-files | high | 416 | `/.env`, `/system/.env`, `/.env.local` | home page returned with 200 after an assets fetch ("outbound fetch matched") |
+| 2e6f0d21… | known-scanner-path | high | 43 | `/phpinfo.php`, `/php_info.php` | same |
+| 839e1496… | source-control | high | 30 | `/.git/HEAD`, `/.git/config`, `/.gitlab-ci.yml` | same |
+| 30f71a5d… | debug-endpoints | high | 19 | `/actuator/env`, `/actuator/configprops`, `/actuator/heapdump` | same |
+| 6014f3a8… | secret-files | low | 12 | `/api/.env`, `/api/v1/.env` | 404 JSON, but only after a D1 read and write (`d1_first`, `d1_run`, 345 ms) |
+| 439dcafc… | wordpress | high | 5 | `/wp-login.php`, `/wp-admin/phpinfo.php` | home page with 200 |
+
+**Exposure:** none. No dotfiles, source or debug endpoints are deployed (`public/` holds 8 files); every probe received the public home page. **Cost:** about 525 Worker requests, 27.5 KB each, and D1 rows for the `/api` probes, all inside the free plan.
+
+### What shipped
+
+- `scripts/build-kb.mjs` writes `src/generated/assets.js` (`ASSET_PATHS`, the files in `public/` plus `/`). `src/index.js` answers any other non-API path with `notFoundPage()` (404, `text/html`, `noindex`, cached 5 minutes) before the assets binding. Switch: `STRICT_ASSET_PATHS`.
+- `API_ROUTES` lists the served API routes; anything else under `/api/` is a 404 before `visitorHash`, the rate-limit counter and the D1 request log (`NO_D1_LOG`).
+- `wrangler.jsonc`: `not_found_handling` `single-page-application` → `none`.
+- `scripts/smoke.sh`: five probe paths must return 404.
+
+### Verification
+
+Full results: [TESTING.md → v1.2.3](TESTING.md#v123-2026-12-21-pre-release-local). Unit **82/82** (new: 13 probe paths and 4 `/api` probes return 404 with zero assets fetches and zero D1 calls; real pages still served; switch off restores the old behaviour); e2e **121 passed**, 2 skipped; local Worker: `/`, `/app.js`, `/robots.txt` 200, probes 404 (315 B). The new smoke checks run against today's production (1.2.2) **fail as expected** (4 × 200), which proves they detect the issue. **Not verified:** the 1.2.3 deploy, the post-deploy smoke, and that Cloudflare stops opening these issues (it may still list probes, now answered 404; they can be marked resolved).
+
+### Optimised
+
+| What | Before (1.2.2) | After (1.2.3) |
+|---|---|---|
+| Response to a probe path | 27,530 B home page, 200, assets fetch | 315 B, 404, no assets fetch |
+| D1 calls per unknown `/api` route | 2 (rate limit read/write) + 1 log row | 0 |
+| Unit tests | 81 | 82 |
+
+### Rollback
+
+Fastest: set `STRICT_ASSET_PATHS=false` (unknown paths go to the assets binding, which with `not_found_handling: none` still 404s). Full: return to **1.2.2** (commit `871a91c`) via Cloudflare → Deployments → **Rollback**, then revert the 1.2.3 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Side effects:** probes get the home page with 200 again and `/api` probes touch D1 again; the five new smoke checks fail. No data, secrets or corpus change.
+- **Linked system:** none.
 
 ## 1.2.2 — Code-scanning fixes
 

@@ -24,6 +24,12 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 18 | L | Health and Status read the corpus catalogue's passage count (about 1,800 rows read per health call) and show per-document passages (29,855), not distinct (21,115) | Cosmetic; 1,800 rows per call is far inside 5 million a day | Cache the figure per isolate (v1.3) |
 | 10 | L | Firefox's Playwright browser crashes ("Page crashed") when `getByLabel` on the Home question box is followed by an axe scan. Not reproducible in a normal Firefox | Test-only | The Home test uses the `#q` selector; a comment in `tests/e2e/app.spec.js` points here. Re-check when Playwright's Firefox is updated |
 
+## Resolved in v1.2.3
+
+| Issue | Cause | Fix |
+|---|---|---|
+| Six Cloudflare "Potential vulnerability scan" issues (secret files, source control, debug endpoints, PHP, WordPress; about 525 probes) | SPA fallback answered every unknown path with the home page and 200; unknown `/api` routes touched D1 before their 404 | Build-time asset allowlist, Worker 404 page, `not_found_handling: none`, unknown API routes 404 before D1 |
+
 ## Resolved in v1.2.2
 
 | Issue | Cause | Fix |

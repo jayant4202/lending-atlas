@@ -22,6 +22,20 @@ import { ServiceError } from "./services/bus.js";
 import { KB } from "./generated/kb-index.js";
 import { BUILD } from "./generated/build.js";
 import { EVAL } from "./generated/eval.js";
+import { ASSET_PATHS } from "./generated/assets.js";
+
+// Every API route the switch in route() serves. Anything else under /api/ is a 404 before any visitor
+// hashing, rate-limit counter or request-log write, so probes such as /api/.env cost no D1 reads or writes.
+const API_ROUTES = new Set(["health/live", "health", "config", "kb", "sources", "quota", "metrics", "ask", "feedback"]);
+// Routes that are answered without touching D1 and are not written to the D1 request log (Workers Logs
+// still records every request with its trace id).
+const NO_D1_LOG = new Set(["asset", "not_found", "api_not_found"]);
+
+// A small, self-contained 404 (no assets fetch). noindex so a probed path never lands in a search index.
+function notFoundPage(method) {
+  const body = '<!doctype html><html lang="en-IN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found · Lending Atlas</title><h1>Page not found</h1><p>There is nothing at this address. <a href="/">Go to Lending Atlas</a>.</p></html>';
+  return new Response(method === "HEAD" ? null : body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-robots-tag": "noindex" } });
+}
 
 const SERVICE_LABEL = { query: "question understanding", retrieval: "search", rerank: "ranking", composer: "answer writing", verifier: "answer checking", generator: "live generation", policy: "access control" };
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,64}$/;
@@ -66,7 +80,7 @@ export default {
 
     const fields = { ...requestFields(request, url, trace), route: state.route, status: response.status, duration_ms: Date.now() - started, visitor_hash: state.visitor, error_code: state.errorCode };
     log(response.status >= 500 ? "error" : response.status >= 400 ? "warn" : "info", "request", fields);
-    if (cfg.requestLogEnabled && repo.available && state.route !== "asset") {
+    if (cfg.requestLogEnabled && repo.available && !NO_D1_LOG.has(state.route)) {
       ctx.waitUntil(repo.logRequest(fields).catch((e) => log("warn", "request_log_failed", { message: e?.message })));
     }
     return response;
@@ -88,12 +102,14 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
 
   if (!pathname.startsWith("/api/")) {
     if (method !== "GET" && method !== "HEAD") return problem(405, "method_not_allowed", "Method not allowed.", {}, { allow: "GET, HEAD" });
+    if (cfg.strictAssetPaths && !ASSET_PATHS.has(pathname)) { state.route = "not_found"; return notFoundPage(method); }
     state.route = "asset";
     if (!env.ASSETS) return problem(503, "assets_unavailable", "The site files are not available.");
     return env.ASSETS.fetch(request);
   }
 
   const api = pathname.slice(5);
+  if (!API_ROUTES.has(api)) { state.route = "api_not_found"; return problem(404, "not_found", "No such API route."); }
   state.route = `api_${api.replace(/[^a-z]/g, "_") || "root"}`;
   state.visitor = await visitorHash(request, env);
   const allow = (m) => (Array.isArray(m) ? m : [m]).includes(method);

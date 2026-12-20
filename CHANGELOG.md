@@ -2,6 +2,18 @@
 
 All notable changes to Lending Atlas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Detailed per-release notes, including rollback, are in [docs/engineering/VERSION-HISTORY.md](docs/engineering/VERSION-HISTORY.md).
 
+## [1.2.3] - 2026-12-21
+
+Closes the six Cloudflare Workers "Potential vulnerability scan" issues. Nothing was exposed; the site answered scanner probes with its home page and HTTP 200, which looked like a hit. No data migration.
+
+### Security
+- **Unknown paths returned the home page with 200** (`not_found_handling: single-page-application`), so probes for `/.env`, `/.env.local`, `/.git/HEAD`, `/.git/config`, `/actuator/env`, `/actuator/heapdump`, `/phpinfo.php`, `/wp-login.php` … (about 525 requests from 16 to 20 Dec) looked successful and each made an assets fetch. Navigation is hash-based, so there is no need for a fallback: only files that exist in `public/` (listed at build time in `src/generated/assets.js`) reach the assets binding; any other path is a 315-byte `404` page from the Worker with `x-robots-tag: noindex` and the usual security headers. `not_found_handling` is now `none` as a second line of defence.
+- **Unknown `/api/…` routes (e.g. `/api/.env`) read and wrote D1** (rate-limit counter, request log) before answering 404. They now 404 before any visitor hashing or D1 call and are not written to the D1 request log; Workers Logs still records every request with its trace id.
+
+### Added
+- Config `STRICT_ASSET_PATHS` (default `true`): `false` hands unknown paths to the assets binding again (kill switch).
+- Smoke test: `/.env`, `/.git/HEAD`, `/wp-login.php`, `/actuator/env`, `/api/.env` must return 404 in production.
+
 ## [1.2.2] - 2026-12-21
 
 Security fixes for the four GitHub code-scanning (CodeQL) alerts raised on 1.2.1. No behaviour, data or config change.

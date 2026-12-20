@@ -28,7 +28,7 @@ One JSON line per event: `{ts, level, event, ...fields}`. Fields pass through `r
 
 | Table | One row per | Kept |
 |---|---|---|
-| `request_log` | API request (not static assets) | 30 days |
+| `request_log` | API request to a served route (not static assets, not 404s for unknown paths or `/api` routes: those are in Workers Logs only, so scanner probes cost no D1 rows; since 1.2.3) | 30 days |
 | `query_log` | Question answered or refused | 30 days |
 | `feedback` | 👍/👎 per answer per visitor | 30 days |
 

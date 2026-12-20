@@ -124,6 +124,18 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 
 ## Part 3: Test results by release
 
+### v1.2.3 (2026-12-21), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**, unchanged | `npm run build` |
+| Unit, service, integration | **82 / 82 passed** (new: scanner probes 404 with 0 assets fetches and 0 D1 calls; `STRICT_ASSET_PATHS=false` restores the fallback) | `node --test tests/unit` |
+| End-to-end | **121 passed, 2 skipped, 0 failed** | Playwright against `wrangler dev` |
+| Local Worker probe check | `/` 200 (27,530 B), `/app.js` 200, `/robots.txt` 200, `/index.html` 307 to `/`; `/.env`, `/.git/HEAD`, `/wp-login.php`, `/actuator/env` **404 (315 B)**; `/api/.env` 404 JSON | curl |
+| Smoke script, local | 26 / 27; the one failure is "no build commit", expected outside Workers Builds | `scripts/smoke.sh http://localhost:8798` |
+| New smoke checks against production (1.2.2) | **Fail as expected**: 4 static probes return 200, `/api/.env` 404 | `scripts/smoke.sh` (read-only, plus the script's usual free extractive question) |
+| Production after the 1.2.3 push | **Not run** | CI |
+
 ### v1.2.2 (2026-12-21), pre-release, local
 
 | Gate | Result | Evidence |
@@ -133,7 +145,7 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 | End-to-end | **121 passed, 2 skipped, 0 failed** | Playwright against `wrangler dev` + fresh local D1 |
 | Email redaction equivalence | **0 differences** in 200,000 random inputs against the 1.2.1 regex; 200,000-character attack strings 1–24 ms (`%`, `a@`, `a@a.`) | differential script (scratch, not committed) |
 | Corpus parser equivalence | **2,162 / 2,162** cached RBI pages give identical output to 1.2.1 | old vs new `parseRbiPage` on `.corpus-cache/rbi` |
-| CodeQL alerts 1–4 closed | **Not run**: CodeQL re-scans after the push | GitHub → Security → Code scanning |
+| CodeQL alerts 1–4 closed | **Pass** after the push: 0 open, 4 closed as fixed (commit `871a91c`); CI and smoke green, health reports 1.2.2 | GitHub → Security → Code scanning |
 | Production on 1.2.1 (read-only, before this release) | Health reports 1.2.1 / `85cc7bf`; HTML `Cache-Control` ends `no-transform`; CI run 15 and smoke runs 7–10 **success** | `/api/health/live`, GitHub API |
 
 ### v1.2.1 (2026-12-16), pre-release, local

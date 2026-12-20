@@ -51,6 +51,11 @@ grep -q "internal-collections-sop" "$tmp/kb.b" && bad "restricted document liste
 s=$(fetch metrics "$BASE/api/metrics?days=7"); expect_status "GET /api/metrics" "$s" 200
 s=$(fetch nf "$BASE/api/nope"); expect_status "GET /api/nope" "$s" 404
 
+echo "Scanner probes (plain 404, never the home page)"
+for probe in /.env /.git/HEAD /wp-login.php /actuator/env /api/.env; do
+  s=$(fetch probe "$BASE$probe"); expect_status "GET $probe" "$s" 404
+done
+
 echo "Refusals"
 s=$(fetch xsite -X POST -H 'content-type: application/json' -H 'origin: https://evil.example' --data '{"q":"npa"}' "$BASE/api/ask"); expect_status "cross-site POST /api/ask" "$s" 403
 s=$(fetch ctype -X POST -H 'content-type: text/plain' --data 'q=npa' "$BASE/api/ask"); expect_status "wrong content type" "$s" 415

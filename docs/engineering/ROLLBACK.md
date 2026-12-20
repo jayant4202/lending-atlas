@@ -40,6 +40,7 @@ Set in the dashboard (Settings → Variables and Secrets) or in `wrangler.jsonc`
 | `QUERY_LOG_ENABLED=false` / `REQUEST_LOG_ENABLED=false` | Stops writing logs (privacy incident) |
 | `VOICE_INPUT=false` | Hides the microphone button |
 | `REQUIRE_TURNSTILE=true` | Adds bot protection during abuse (needs the site key and secret) |
+| `STRICT_ASSET_PATHS=false` | Unknown paths go to the assets binding instead of the Worker's 404 page (1.2.3); use if a real file is ever missing from the build-time list |
 
 ### Corpus kill switch (1.2.0)
 

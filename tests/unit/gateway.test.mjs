@@ -20,6 +20,37 @@ test("every response carries security headers and a W3C trace id", async () => {
   assert.equal(r.headers.get("x-trace-id"), "0af7651916cd43dd8448eb211c80319c", "caller's trace is continued");
 });
 
+test("scanner probes get a plain 404 with no assets fetch, D1 read or D1 write (Cloudflare Workers issues: potential vulnerability scan)", async () => {
+  const env = makeEnv();
+  let assetFetches = 0;
+  const assets = env.ASSETS.fetch;
+  env.ASSETS.fetch = (req) => { assetFetches++; return assets(req); };
+  let d1Calls = 0;
+  const prepare = env.DB.prepare.bind(env.DB);
+  env.DB.prepare = (...a) => { d1Calls++; return prepare(...a); };
+  const probes = ["/.env", "/.env.local", "/system/.env", "/.git/HEAD", "/.git/config", "/.gitlab-ci.yml", "/actuator/env", "/actuator/heapdump", "/phpinfo.php", "/wp-login.php", "/wp-admin/phpinfo.php", "/nope", "/index.php"];
+  for (const path of probes) {
+    const r = await call(env, path);
+    assert.equal(r.status, 404, path);
+    assert.match(r.headers.get("content-type"), /^text\/html/, path);
+    assert.equal(r.headers.get("x-robots-tag"), "noindex", path);
+    assert.ok(!r.text.includes("Lending Atlas: AI") && r.text.length < 600, `${path} is not the home page`);
+    assert.match(r.headers.get("content-security-policy"), /default-src 'self'/, `${path} keeps the security headers`);
+  }
+  for (const path of ["/api/.env", "/api/v1/.env", "/api/v2/.env", "/api/"]) {
+    const r = await call(env, path);
+    assert.equal(r.status, 404, path);
+    assert.equal(r.json.error.code, "not_found", path);
+  }
+  assert.equal(assetFetches, 0, "no probe reaches the assets binding");
+  assert.equal(d1Calls, 0, "no probe reads or writes D1 (rate limit, request log)");
+  assert.equal((await call(env, "/")).status, 200, "the home page is still served");
+  assert.equal((await call(env, "/app.js")).status, 200, "real assets are still served");
+  assert.equal(assetFetches, 2);
+  const off = makeEnv({ STRICT_ASSET_PATHS: "false" });
+  assert.equal((await call(off, "/.env")).status, 200, "STRICT_ASSET_PATHS=false hands unknown paths to the assets binding again");
+});
+
 test("ask: answers, sets the visitor cookie, logs the request and the masked question", async () => {
   const env = makeEnv({ PII_KEYRING: KEYRING });
   const r = await ask(env, "My PAN is ABCDE1234F. When does a term loan become an NPA?");
