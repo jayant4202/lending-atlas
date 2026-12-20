@@ -61,7 +61,31 @@ const CARD = /(?<![\w])(?:\d[\s-]?){12,18}\d(?![\w])/g;
 // Bank account numbers following an explicit label ("a/c", "account no").
 const ACCOUNT = /\b(a\/c|acct|account)(\s*(?:no\.?|number|#)?\s*[:\-]?\s*)\d{6,18}\b/gi;
 const UPI_ID = /\b[A-Za-z0-9._-]{2,64}@(?:ok)?[A-Za-z]{2,32}\b/g;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+// Emails are found by a linear scan from each "@" (see redactEmails), not by one free-floating regex:
+// /[A-Za-z0-9._%+-]+@…/g retries the unbounded local part from every start position, which is
+// quadratic on a long run of local-part characters with no "@" (CodeQL js/polynomial-redos, CWE-1333).
+const EMAIL_LOCAL_CHAR = /^[A-Za-z0-9._%+-]$/;
+const EMAIL_DOMAIN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/; // anchored: tried once per "@"
+const EMAIL_DOMAIN_MAX = 255; // RFC 5321 limit; also bounds the work per "@"
+
+/** Same matches as the former EMAIL regex (leftmost, non-overlapping, greedy), in linear time. */
+function redactEmails(text) {
+  let at = text.indexOf("@");
+  if (at < 0) return text;
+  let out = "";
+  let last = 0; // end of the previous match: a new local part cannot start before it
+  for (; at >= 0; at = text.indexOf("@", at + 1)) {
+    let start = at;
+    while (start > last && EMAIL_LOCAL_CHAR.test(text[start - 1])) start--;
+    if (start === at) continue; // no local part
+    const domain = EMAIL_DOMAIN.exec(text.slice(at + 1, at + 1 + EMAIL_DOMAIN_MAX));
+    if (!domain) continue;
+    out += `${text.slice(last, start)}[email]`;
+    last = at + 1 + domain[0].length;
+    at = last - 1;
+  }
+  return out + text.slice(last);
+}
 // Phone numbers: optional country code, then 10 digits, allowing spaces/dashes in common spots.
 // Not followed by a letter/digit or by ".<digit>" (a decimal), but a full stop ending a sentence is fine.
 const PHONE = /(?<![\w/.])(?:\+\d{1,3}[\s-]?)?(?:\d[\s-]?){9}\d(?!\w)(?!\.\d)/g;
@@ -75,8 +99,7 @@ const ipv6OrKeep = (m) => ((m.includes("::") || /[a-f]/i.test(m)) && /[0-9a-f]/i
 /** Replaces emails, UPI IDs, account, PAN, card, Aadhaar and phone numbers, and IP addresses with placeholders. */
 export function redactPII(text) {
   if (typeof text !== "string" || text.length === 0) return text;
-  return text
-    .replace(EMAIL, "[email]")
+  return redactEmails(text)
     .replace(UPI_ID, "[upi-id]")
     .replace(ACCOUNT, "$1$2[account]")
     .replace(PAN, "[pan]")

@@ -95,6 +95,8 @@ document.addEventListener("visibilitychange", syncBackground);
 // ---------- routing: tabs + footer pages, hash based ----------
 const TABS = ["home", "ask", "dashboard", "sources", "status", "how", "guide"];
 const PAGES = ["about", "disclaimer", "privacy", "licence", "versions"];
+// First-visit loaders per tab. A fixed Map, so a name from the URL hash can only reach these functions.
+const TAB_LOADERS = new Map([["home", loadGlance], ["dashboard", loadDashboard], ["sources", loadSources], ["status", loadStatus], ["how", setupHow], ["guide", setupGuide]]);
 const TITLES = { home: "", ask: "Ask", dashboard: "Dashboard", sources: "Sources", status: "Status", how: "How it works", guide: "How to use", about: "About", disclaimer: "Disclaimer", privacy: "Privacy", licence: "Licence", versions: "Version history" };
 const loaded = new Set();
 let current = null;
@@ -119,7 +121,8 @@ function route(name, { focus = false, scroll = true } = {}) {
   if (name === "ask") { chatOpen(); if (prev && prev !== "ask" && !$("#chat-q").disabled) $("#chat-q").focus({ preventScroll: true }); }
   if (!loaded.has(name)) {
     loaded.add(name);
-    ({ home: loadGlance, dashboard: loadDashboard, sources: loadSources, status: loadStatus, how: setupHow, guide: setupGuide })[name]?.();
+    const load = TAB_LOADERS.get(name); // a Map, not an object lookup: no inherited keys such as "constructor"
+    if (typeof load === "function") load();
   }
 }
 $(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) route(b.dataset.tab); });

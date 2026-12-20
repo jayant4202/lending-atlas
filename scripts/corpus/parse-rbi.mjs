@@ -12,6 +12,18 @@ const clean = (html) => decode(html
   .replace(/<[^>]+>/g, " "))
   .replace(/\s+/g, " ").replace(/\s+([,.;:)])/g, "$1").replace(/\(\s+/g, "(").trim();
 
+// Whole <script>/<style> elements, end tags written the way browsers accept them ("</script >",
+// "</SCRIPT foo>"; CodeQL js/bad-tag-filter). Applied until nothing changes, so a split tag such as
+// "<scr<script></script>ipt>" cannot reassemble (js/incomplete-multi-character-sanitization).
+const SCRIPT_OR_STYLE = /<script\b[\s\S]*?<\/script\b[^>]*>|<style\b[\s\S]*?<\/style\b[^>]*>/gi;
+// An element left open runs to the end of the document, as it would in a browser.
+const UNCLOSED_SCRIPT_OR_STYLE = /<(?:script|style)\b[\s\S]*$/i;
+export function stripScriptsAndStyles(html) {
+  let out = String(html);
+  for (let prev = null; out !== prev;) { prev = out; out = out.replace(SCRIPT_OR_STYLE, ""); }
+  return out.replace(UNCLOSED_SCRIPT_OR_STYLE, "");
+}
+
 /** Split a paragraph into sentences without breaking "i.", "para 5.1", "Rs. 10", "No." etc. */
 export function sentences(text) {
   const out = [];
@@ -35,7 +47,7 @@ export function parseRbiPage(html, { kind = "md" } = {}) {
   let body = html.slice(start);
   const stop = body.search(/Back to previous page|<div[^>]*class="[^"]*footer/i);
   if (stop > 0) body = body.slice(0, stop);
-  body = body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "");
+  body = stripScriptsAndStyles(body);
   const withdrawn = /Withdrawn(\d{2})(\d{2})(\d{4})\.jpg/i.exec(body);
   // Older circulars open with an addressee block ("The Chairman / Managing Director …"): the title is
   // the first heading that is not an addressee or salutation.

@@ -2,6 +2,15 @@
 
 All notable changes to Lending Atlas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Detailed per-release notes, including rollback, are in [docs/engineering/VERSION-HISTORY.md](docs/engineering/VERSION-HISTORY.md).
 
+## [1.2.2] - 2026-12-21
+
+Security fixes for the four GitHub code-scanning (CodeQL) alerts raised on 1.2.1. No behaviour, data or config change.
+
+### Security
+- **Email redaction could take quadratic time** on a long run of characters such as `%` with no `@` (CodeQL alert 1, `js/polynomial-redos`, high, `src/lib/pii.js`). Every log line passes through `redactPII`, so a crafted request could burn Worker CPU. Emails are now found by a linear scan from each `@`; the matches are unchanged (differential test: 200,000 random inputs, 0 differences) and 200,000-character attack strings finish in milliseconds.
+- **Tab loaders were looked up on a plain object by a name from the URL** (alert 2, `js/unvalidated-dynamic-method-call`, `public/app.js`). `route()` already replaced unknown names with Home, so it was not reachable, but the lookup is now a fixed `Map` with a function check.
+- **RBI page parser removed `<script>`/`<style>` with a pattern that missed `</script >` and could reassemble split tags** (alerts 3 and 4, `js/bad-tag-filter` and `js/incomplete-multi-character-sanitization`, `scripts/corpus/parse-rbi.mjs`, build time only). Replaced by `stripScriptsAndStyles()`: end tags as browsers accept them, applied until nothing changes, unclosed elements dropped to the end. All 2,162 cached RBI pages parse byte-identically, so the corpus does not change.
+
 ## [1.2.1] - 2026-12-16
 
 Fixes the failed 1.2.0 post-deploy checks and replaces the background. No data or config migration.

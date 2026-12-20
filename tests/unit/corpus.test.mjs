@@ -1,7 +1,7 @@
 // Source corpus: page parser, D1 full-text agent, withdrawn exclusion, entity preference, chat follow-ups.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRbiPage, sentences, shortTitle } from "../../scripts/corpus/parse-rbi.mjs";
+import { parseRbiPage, sentences, shortTitle, stripScriptsAndStyles } from "../../scripts/corpus/parse-rbi.mjs";
 import { makeEnv, ask, call } from "../helpers/gateway.mjs";
 import { loadCorpus } from "../helpers/corpus-fixture.mjs";
 import { isFollowUp } from "../../src/services/orchestrator.js";
@@ -38,6 +38,15 @@ test("parser: withdrawn watermark sets the withdrawal date; addressee lines are 
   const r = parseRbiPage(html);
   assert.equal(r.withdrawn, "2025-12-04");
   assert.match(r.title, /^Reserve Bank of India \(Commercial Banks/);
+});
+
+test("parser: script and style elements are removed completely (CodeQL js/bad-tag-filter, js/incomplete-multi-character-sanitization)", () => {
+  assert.equal(stripScriptsAndStyles("a<script>x()</script >b"), "ab", "end tag with a space");
+  assert.equal(stripScriptsAndStyles("a<SCRIPT type=x>x()</Script\n foo>b<style>p{}</style>c"), "abc", "case, attributes, newline");
+  assert.equal(stripScriptsAndStyles("a<scr<script></script>ipt>alert(1)</script>b"), "ab", "split tag cannot reassemble");
+  assert.equal(stripScriptsAndStyles("a<script>never closed <p>text</p>"), "a", "unclosed element runs to the end");
+  assert.equal(stripScriptsAndStyles("<p>plain <b>text</b></p>"), "<p>plain <b>text</b></p>", "other markup untouched");
+  assert.ok(!/<\s*(script|style)/i.test(stripScriptsAndStyles("<scr<style></style>ipt><sty<script></script>le>")));
 });
 
 test("sentences: abbreviations and numbered items do not split", () => {

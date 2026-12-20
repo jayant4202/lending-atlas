@@ -6,11 +6,42 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [1.2.2](#122--code-scanning-fixes) | 2026-12-21 | Fix the four CodeQL alerts (ReDoS in PII redaction, dynamic method call, two HTML-filter regexes) | 1.10.1 (no change needed) |
 | [1.2.1](#121--post-deploy-fixes-and-a-lean-background) | 2026-12-16 | Fix the failed 1.2.0 live suite; stop beacon injection; edge-only animated background | 1.10.1 (no change needed) |
 | [1.2.0](#120--full-text-corpus-and-chats) | 2026-12-16 | Full-text RBI corpus; chats with follow-ups; Sources facets; fixes for 1.1.0 smoke and CI | 1.10.1 (no change needed) |
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 1.2.2 — Code-scanning fixes
+
+GitHub code scanning (CodeQL default setup, first run on the 1.2.1 push `85cc7bf`) raised four high-severity alerts. All four are fixed; behaviour is unchanged.
+
+| Alert | Rule | Where | Real risk | Fix |
+|---|---|---|---|---|
+| 1 | `js/polynomial-redos` (CWE-1333, CWE-400) | `src/lib/pii.js` `EMAIL` | Low to medium: `redactPII` runs on every log line, including error messages; the unbounded local part was retried from every start position, quadratic on a long `%`/letter run with no `@`. V8 locally handled 40,000 characters in about 1 ms, but the Workers runtime is not guaranteed to | `redactEmails()`: linear scan from each `@`, anchored domain check bounded to 255 characters |
+| 2 | `js/unvalidated-dynamic-method-call` (CWE-754) | `public/app.js` `route()` | None reachable: `route()` maps unknown names to Home first | `TAB_LOADERS` `Map` + `typeof` check |
+| 3 | `js/bad-tag-filter` (CWE-80/116/184/185/186) | `scripts/corpus/parse-rbi.mjs` | Build time only, input is rbi.org.in; output is text rendered with `textContent` | `stripScriptsAndStyles()`: `</script\b[^>]*>` end tags |
+| 4 | `js/incomplete-multi-character-sanitization` (CWE-20/80/116) | same line | as above | applied until stable; unclosed element removed to the end |
+
+### Verification
+
+Full results: [TESTING.md → v1.2.2](TESTING.md#v122-2026-12-21-pre-release-local). Summary: unit **81/81** (2 new: linear-time and same-match email redaction; script/style stripping incl. `</script >`, split tags and unclosed elements); eval unchanged (MRR 0.972, faithfulness 1.0, leaks 0); e2e **121 passed**, 2 skipped; differential email test 200,000 inputs, 0 differences; parser output identical on all 2,162 cached RBI pages. **Not verified:** that CodeQL closes the alerts (it re-scans after the push), CI on GitHub, the 1.2.2 deploy and post-deploy smoke.
+
+### Optimised
+
+| What | Before (1.2.1) | After (1.2.2) |
+|---|---|---|
+| Email redaction, 200,000 `%` characters | Quadratic in the worst case (engine dependent) | 4 ms, linear |
+| Tab loader lookup | Object literal rebuilt on every first visit | One `Map`, built once |
+| Unit tests | 79 | 81 |
+
+### Rollback
+
+Return to **1.2.1** (commit `85cc7bf`): Cloudflare → Workers & Pages → lending-atlas → Deployments → 1.2.1 → **Rollback**, then revert the 1.2.2 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Side effects:** the four code-scanning alerts reopen and the ReDoS exposure in log redaction returns. No data, secrets, corpus or config change in either direction.
+- **Linked system:** none.
 
 ## 1.2.1 — Post-deploy fixes and a lean background
 

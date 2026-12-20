@@ -124,6 +124,18 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 
 ## Part 3: Test results by release
 
+### v1.2.2 (2026-12-21), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**, unchanged: recall@4 1.0, MRR 0.972, faithfulness 1.0, leaks 0, p95 1.06 ms | `npm run build` |
+| Unit, service, integration | **81 / 81 passed** (new: email redaction linear time and same matches; script/style stripping) | `node --test tests/unit` |
+| End-to-end | **121 passed, 2 skipped, 0 failed** | Playwright against `wrangler dev` + fresh local D1 |
+| Email redaction equivalence | **0 differences** in 200,000 random inputs against the 1.2.1 regex; 200,000-character attack strings 1–24 ms (`%`, `a@`, `a@a.`) | differential script (scratch, not committed) |
+| Corpus parser equivalence | **2,162 / 2,162** cached RBI pages give identical output to 1.2.1 | old vs new `parseRbiPage` on `.corpus-cache/rbi` |
+| CodeQL alerts 1–4 closed | **Not run**: CodeQL re-scans after the push | GitHub → Security → Code scanning |
+| Production on 1.2.1 (read-only, before this release) | Health reports 1.2.1 / `85cc7bf`; HTML `Cache-Control` ends `no-transform`; CI run 15 and smoke runs 7–10 **success** | `/api/health/live`, GitHub API |
+
 ### v1.2.1 (2026-12-16), pre-release, local
 
 | Gate | Result | Evidence |
@@ -136,7 +148,7 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 | Lighthouse (desktop, local) | Home, Dashboard, How to use: **1 / 1 / 1 / 1** (performance, accessibility, best practices, SEO). Home's first cold run returned no performance score; two reruns 1.0 (LCP 305 ms, TBT 0, CLS 0.043). Script 27.9 kB, total 55.2 kB | `lighthouse` CLI against the e2e Worker |
 | Browser check | New background in dark and light at 1440 × 900: rails edge to edge, centre clear, no hooks at the ends (two generator defects found and fixed); busy state toggles during a real question | Built-in browser on `localhost:8799` (full corpus) |
 | Fixed live suite, read-only against production (1.2.0) | Health **pass**; home test **fails only on the 2 beacon console errors**, which 1.2.1 removes; the question test was not run (it spends production's weekly question) | `test:live --grep-invert "real question"` |
-| Production smoke and live suite on 1.2.1 | **Not run**: after the owner's push | CI |
+| Production smoke and live suite on 1.2.1 | **Pass** after the owner's push (smoke runs 7–10 on `85cc7bf`, live suite included; CI run 15 green) | CI |
 
 #### Defects found this cycle
 

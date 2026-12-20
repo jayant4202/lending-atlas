@@ -39,6 +39,16 @@ test("pii: masks Indian identifiers, cards, accounts, UPI ids, email, phone", ()
   assert.ok(redactPII("What is the LTV for a ₹3 lakh gold loan in 2025?").includes("2025"), "years and amounts are not PII");
 });
 
+test("pii: email redaction is linear time and keeps the same matches (CodeQL js/polynomial-redos)", () => {
+  assert.equal(redactPII("mail a.b@x.com, c%d+e@sub.d-x.co.in; bad@x, x@y.c and ok@z.org."), "mail [email], [email]; bad@x, x@y.c and [email].");
+  assert.equal(redactPII("a@b.com@c.org"), "[email]@c.org", "non-overlapping, leftmost first");
+  for (const attack of ["%".repeat(100000), "a@".repeat(50000), "a@a.".repeat(25000), "-".repeat(99999) + "@"]) {
+    const t = performance.now();
+    redactPII(attack);
+    assert.ok(performance.now() - t < 500, `slow on ${JSON.stringify(attack.slice(0, 8))}…`);
+  }
+});
+
 test("pii: redactDeep masks nested values", () => {
   const out = redactDeep({ a: { b: ["x@y.com"] } });
   assert.ok(!JSON.stringify(out).includes("x@y.com"));
