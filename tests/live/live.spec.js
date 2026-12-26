@@ -46,6 +46,11 @@ test("home page loads with security headers and no console errors", async ({ pag
 test("one real question is answered with citations", async ({ page }) => {
   await page.goto("/");
   const home = page.locator("#panel-home");
+  // The projects share the runner's IP, so an earlier one may have used the week's question. The page then turns
+  // Ask off, which is the right response. Wait until it knows, or the click below waits for a button that never enables.
+  const used = page.locator("#quota .used");
+  await expect(used.or(page.locator("#quota .pill", { hasText: /ready|free questions|left/ })).first()).toBeVisible({ timeout: 15_000 });
+  if (await used.count()) { await expect(home.locator("#ask-btn")).toBeDisabled(); return; }
   await home.locator("#q").fill("When does a term loan become an NPA?");
   await home.locator("#ask-btn").click();
   const answer = home.getByRole("article", { name: "Answer" }).or(home.getByRole("alert"));
