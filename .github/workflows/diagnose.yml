@@ -1,0 +1,30 @@
+# TEMPORARY: remove before 2.0.0 is merged. Finds what makes Firefox crash on Linux (scripts/diagnose-firefox.mjs).
+name: Diagnose Firefox
+
+on:
+  push:
+    branches: [release/2.0.0]
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  firefox:
+    name: Firefox on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps firefox
+      - name: Start the app and run the diagnosis
+        run: |
+          (npm run dev:e2e > server.log 2>&1 &)
+          for i in $(seq 90); do curl -sf http://localhost:8798/api/health/live > /dev/null && break; sleep 1; done
+          node scripts/diagnose-firefox.mjs
