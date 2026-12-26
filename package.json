@@ -1,6 +1,6 @@
 {
   "name": "lending-atlas",
-  "version": "1.2.3",
+  "version": "2.0.0",
   "private": true,
   "description": "Grounded, cited answers on Indian lending and payments regulation and infrastructure, for PMs, engineers, analysts and operations teams.",
   "type": "module",
@@ -12,7 +12,6 @@
     "check:docs": "node scripts/check-docs.mjs",
     "build": "node scripts/build-kb.mjs && node scripts/eval.mjs",
     "build:kb": "node scripts/build-kb.mjs",
-    "gen:background": "node scripts/gen-background.mjs",
     "eval": "node scripts/eval.mjs",
     "test": "npm run test:unit",
     "test:unit": "node scripts/build-kb.mjs && node scripts/eval.mjs && node --test --test-reporter=spec \"tests/unit/*.test.mjs\"",

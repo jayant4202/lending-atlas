@@ -1,6 +1,6 @@
 # Data dictionary
 
-Lending Atlas stores operational data only: usage, logs and feedback. The knowledge itself lives in `kb/` and the build-time index, not in the database. Database: Cloudflare D1 (SQLite), name `lending-atlas`, binding `DB`. Schema: `migrations/0001_init.sql`.
+Lending Atlas stores operational data only: usage, logs and feedback. The knowledge itself lives in `kb/` and the build-time index, not in the database. Database: Cloudflare D1 (SQLite), name `lending-atlas`, binding `DB`. Schema: `migrations/0001_init.sql`, `0002_corpus.sql`, `0003_traffic.sql`.
 
 ## Conventions
 
@@ -35,6 +35,7 @@ Lending Atlas stores operational data only: usage, logs and feedback. The knowle
 | client | TEXT | yes | Client class: `browser`, `bot`, `other` or `unknown`. Never the full user agent |
 | colo | TEXT | yes | Cloudflare data centre |
 | country | TEXT | yes | Country code from Cloudflare |
+| traffic | TEXT | yes | `visitor` or `test` (the request sent `x-traffic: test`). Null for rows written before 2.0.0 or by an older version. A label for reporting only; never used for limits |
 
 ### `query_log`: one row per question. Retention: 30 days
 
@@ -61,6 +62,9 @@ Lending Atlas stores operational data only: usage, logs and feedback. The knowle
 | latency_ms | INTEGER | no | Workflow time |
 | input_tokens / output_tokens | INTEGER | no | Model tokens (0 in extractive mode) |
 | kb_version | TEXT | no | KB hash the answer came from |
+| traffic | TEXT | yes | `visitor` or `test` (the request sent `x-traffic: test`). Null for rows written before 2.0.0 or by an older version. A label for reporting only; never used for limits |
+
+Index `idx_query_log_traffic_created` on `(traffic, created_at)` keeps the dashboard's visitor-only queries fast.
 
 ### `feedback`: one row per answer per visitor. Retention: 30 days
 

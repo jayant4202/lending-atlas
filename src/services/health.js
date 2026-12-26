@@ -21,7 +21,7 @@ export async function runHealth({ kb, cfg, repo, env, build, evalResult, makeBus
   const add = (id, name, status, ms, detail) => services.push({ id, name, status, ms, detail });
 
   add("gateway", "API gateway", "operational", 0, `Worker ${build.version}, ${cfg.environment}`);
-  add("knowledge", "Knowledge index", kb.stats.chunks > 0 ? "operational" : "down", 0, `${kb.stats.docs} documents, ${kb.stats.chunks} chunks, version ${kb.version}`);
+  add("knowledge", "Knowledge index", kb.stats.chunks > 0 ? "operational" : "down", 0, `${kb.docs.filter((d) => d.access === "public").length} public documents, ${kb.chunks.filter((c) => c.access === "public").length} passages, version ${kb.version}`);
 
   // End-to-end canary through the real agent pipeline (retrieval → rerank → maker → checker).
   const canary = await timed(async () => {

@@ -8,9 +8,8 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 |---|---|---|---|---|
 | 1 | S3 | "What happens if I pay my EMI late?" is answered with low confidence from the credit-products playbook instead of the penal-charges circular | Visitor gets a weaker answer than the KB supports | Add "late payment", "EMI delay" synonyms to the ontology and a golden case (v1.1) |
 | 2 | L | Visitors sharing an IP (office, carrier NAT) share one weekly pass | A colleague may find the pass already used | Documented in DECISIONS D6; consider raising the IP subject's limit (v1.1) |
-| 3 | L | `/api/metrics` KB coverage counts include the restricted demo document (aggregate count only, no content) | Dashboard shows 12 documents while Sources lists 11 | Show public counts only (v1.2) |
 | 4 | L | Live generation has only been tested with a mocked model client | Launch risk if enabled without a live run | Run the enablement checklist in SETUP.md and record results in TESTING.md |
-| 5 | L | Voice input depends on the browser's speech recognition (not in Firefox; Chrome sends audio to Google) | No mic button in Firefox | Stated in How to use and PRIVACY |
+| 5 | L | Voice input depends on the browser's speech recognition (not in Firefox; Chrome sends audio to Google) | No mic button in Firefox | Stated on the Status page and in PRIVACY |
 | 6 | S3 | No `package-lock.json` in the first release (prepared on a machine without npm) | CI uses `npm install`, so dependency versions can drift within ranges | Commit the lockfile from the first CI run's `package-lock` artifact or a local `npm install` (v1.0.1) |
 | 7 | L | The KB is a point-in-time snapshot (verified 2026-12-15) | New RBI directions aren't reflected until added | Monthly review in OPERATIONS; stale warnings after 120 days |
 | 9 | S3 | Since 1.1.0 only verified (`sourced`) text is cited. Ten documents are excluded: 5 RBI overviews (consolidation 2025, floating-rate EMI reset 2023, forex cards and LRS, Integrated Ombudsman 2021, KFS 2024) and 5 infrastructure and editorial explainers (LOS/LMS/ledger, refunds and reversals, fraud monitoring, integrations and SDKs, credit-products playbook) | Questions on those topics, LOS/LMS or duplicate payments now get "not covered by verified sources" | Verify each against the primary source and add paragraph references (ROADMAP v1.2). The owner asked for this trade-off: only verified sources may be cited |
@@ -22,7 +21,26 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 16 | L | "Can they get new loans?" (after wilful defaulters) cites the right paragraph but quotes its opening lines: "new loans" and "additional credit facility" share no words, so the extractive composer can't pick the line | Visitor must open the paragraph | Plan: credit-facility synonyms in the planner (v1.3) |
 | 17 | L | Rows written per passage on production D1 are estimated (9, measured locally at 8.65); D1's own counter is read after the first production run and used from then on | A first run could under- or over-shoot its 85,000 target by roughly 10% (still under 100,000 with the 15,000 reserve) | Loader measures and stores the real figure; check the line "measured: … per passage" after day 1 |
 | 18 | L | Health and Status read the corpus catalogue's passage count (about 1,800 rows read per health call) and show per-document passages (29,855), not distinct (21,115) | Cosmetic; 1,800 rows per call is far inside 5 million a day | Cache the figure per isolate (v1.3) |
-| 10 | L | Firefox's Playwright browser crashes ("Page crashed") when `getByLabel` on the Home question box is followed by an axe scan. Not reproducible in a normal Firefox | Test-only | The Home test uses the `#q` selector; a comment in `tests/e2e/app.spec.js` points here. Re-check when Playwright's Firefox is updated |
+| 10 | L | Firefox's Playwright browser crashes ("Page crashed") in an axe scan if a locator was polling an element while the page replaced it, or after `getByLabel` on the question box. The same steps in Playwright's Firefox outside the test runner never crashed (36 runs) | Test-only | Tests use `#q`, and `answered()` in `tests/e2e/helpers.js` waits inside the page. Re-check when Playwright's Firefox is updated |
+| 19 | S3 | Production allows one question per visitor per week, so nobody can send a follow-up | The main addition in 2.0.0 is visible but unusable | Owner decision: set `QUESTIONS_PER_SESSION` to 3 in `wrangler.jsonc` (ROADMAP Now) |
+| 20 | S3 | An off-topic question that shares a word with a source can get an answer. "What is the capital of France" returns a gold loan sentence | Irrelevant answer; it is labelled "Weak match" | Raise the bar in the no-guess gate, with new evaluation cases (ROADMAP Next) |
+| 21 | S3 | "What is the SARFAESI auction notice period?" is called outside lending, and its closest sources are about cards | Wrong reason given; no wrong rule is stated | Add recovery law to the planner's scope words (ROADMAP Next) |
+| 22 | L | When a rule has several cases, the answer lists them and doesn't pick the one that fits the amount asked about | The visitor chooses | The page says "Find the one that fits your case" and puts none first |
+
+## Resolved in v2.0.0
+
+| Issue | Cause | Fix |
+|---|---|---|
+| Dashboard counted our tests as visitors | Rows had no origin | `traffic` column; tests send `x-traffic: test`; dashboard counts `visitor` only |
+| Site described a library that isn't live | Fixed text | Counts from `/api/sources`; note driven by `/api/health` |
+| "Well under a second" | Based on in-process time, not live time | "Usually within a few seconds" |
+| #3: dashboard counted the internal document | Counts taken before the role filter | `publicStats()` in `src/services/metrics.js` |
+| Phones hid three of seven menu items | Tabs in a sideways scroller | Three items in a fixed bottom bar |
+| Back left the site | Tab changes replaced the history entry | Each screen is a history entry |
+| A typed question was lost between Home and Ask, or after an error | Two boxes with separate state | One box; its text is kept for the browser session |
+| Citations left the site, and the source text showed only on hover | Citation was a link with a popover | A button that opens the source on the page |
+| The preview could miss the cited sentence | It showed the first two lines of the passage | The cited sentence is shown first and highlighted |
+| Small targets, text under 12 px, light-theme contrast of 4.09 | Fixed sizes and colours | 44 px targets, one type scale, axe on every screen in both themes |
 
 ## Resolved in v1.2.3
 

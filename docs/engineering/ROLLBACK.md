@@ -8,7 +8,7 @@ Roll back first and investigate after, when any of these hold after a deploy:
 
 - `smoke.yml` fails on the new commit, or `/api/health` shows a core service down (gateway, knowledge, retrieval, agents).
 - Answers are wrong in a way the eval didn't catch (wrong citation, restricted content shown, a number not in the source).
-- Error rate above 2% for 10 minutes, or p95 latency above 1 s.
+- Error rate above 2% for 10 minutes, or average answer time above 6 s (it is normally about 2.6 s).
 - A security regression: missing headers, a secret exposed, PII in logs.
 
 Prefer a **kill switch** (section 3) when only one feature is at fault.
@@ -34,7 +34,7 @@ Set in the dashboard (Settings → Variables and Secrets) or in `wrangler.jsonc`
 
 | Switch | Effect |
 |---|---|
-| `QUESTIONS_PER_DAY_GLOBAL=0` | Pauses all questions ("daily capacity reached"). Sources, Status and How to use keep working |
+| `QUESTIONS_PER_DAY_GLOBAL=0` | Pauses all questions ("daily capacity reached"). Sources, Status and How it works keep working |
 | `GENERATION_ENABLED=false` / `GENERATIONS_PER_DAY_GLOBAL=0` | Stops model calls; extractive answers continue |
 | `ANSWER_CACHE_SECONDS=0` | Stops serving cached answers (for example after a bad KB build) |
 | `QUERY_LOG_ENABLED=false` / `REQUEST_LOG_ENABLED=false` | Stops writing logs (privacy incident) |
@@ -62,6 +62,7 @@ Set in the dashboard (Settings → Variables and Secrets) or in `wrangler.jsonc`
 | Visitors' weekly passes | Used questions stay used | Reset individually if a bad release burned them ([OPERATIONS.md](OPERATIONS.md#common-tasks)) |
 
 - **Corpus tables (1.2.0):** migration `0002_corpus.sql` only adds tables; older versions ignore them. Removing them is a separate, deliberate step (`DROP TABLE corpus_fts; DROP TABLE corpus_text; DROP TABLE corpus_term; DROP TABLE corpus_doc; DELETE FROM d1_migrations WHERE name = '0002_corpus.sql';`), not part of a rollback.
+- **Traffic label (2.0.0):** `0003_traffic.sql` adds two nullable columns and an index. Older versions ignore them, and rows they write have no label, so those questions stay out of the dashboard's figures.
 - **Saved chats (1.2.0):** live in visitors' browsers (`la-chats`); a rollback leaves them in place and older versions ignore them.
 
 ## 5. Verify the rollback

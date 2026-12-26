@@ -8,9 +8,9 @@ Lending Atlas is one Cloudflare Worker that serves a static UI and a JSON API. I
                          ┌──────────────────────── Cloudflare edge ────────────────────────┐
  Browser                 │  Worker "lending-atlas"                                         │
  public/ (HTML, CSS, JS) │                                                                 │
-   Ask · Dashboard ·  ───┼─► Gateway (src/index.js)                                        │
-   Sources · Status ·    │     routing · security headers · trace context · rate limit     │
-   How to use · About    │     weekly pass · idempotency · answer cache · request logging  │
+   Ask · Sources ·    ───┼─► Gateway (src/index.js)                                        │
+   How it works ·        │     routing · security headers · trace context · rate limit     │
+   Dashboard · Status    │     weekly pass · idempotency · answer cache · request logging  │
                          │        │                                                        │
                          │        ▼ ServiceBus (src/services/bus.js): spans, timeouts, errors
                          │   Orchestrator (orchestrator.js)                                │
@@ -52,6 +52,21 @@ Lending Atlas is one Cloudflare Worker that serves a static UI and a JSON API. I
 
 Each service is documented in [engineering/SERVICES.md](SERVICES.md). The workflow and its maker–checker rules are in [engineering/AGENTIC-WORKFLOWS.md](AGENTIC-WORKFLOWS.md).
 
+### Front end (2.0.0)
+
+Plain JavaScript modules, no framework or build step. The browser loads the first five; the rest load when their screen opens.
+
+| File | Responsibility |
+|---|---|
+| `theme.js` | Theme before first paint, and the picker |
+| `app.js` | Start-up, screens, history, old links |
+| `ui.js` | Shared helpers: DOM building with text only, API calls with a timeout, dates, icons, error cards |
+| `ask.js` | Question box, chats, follow-ups, limit, voice, shelf |
+| `answer.js` | Answers, citations, sources, ratings |
+| `sources.js`, `dashboard.js` with `charts.js`, `status.js` | One screen each |
+
+Browser storage: `la-chats`, `la-theme`, `la-dashboard` (all unchanged since 1.2) and `la-draft` for the session.
+
 ### Corpus agent (1.2.0)
 
 `src/services/corpus.js` is a service on the bus like the others. For each sub-question it plans FTS5 queries from strictest to loosest and stops once one finds `CORPUS_MIN_HITS` passages: every concept (AND), then the same with the most common concept dropped, one at a time (up to four), then any of the rare words. Commonness comes from `corpus_term`. An OR of common words is never run, because ranking it scores every passage that contains any of them (25,068 for one broad question, against 18 for the strict query), and D1 counts those rows read. Each passage is stored once (`corpus_text`); after one catalogue read for all documents the passages appear in, the agent picks each passage's place: in force (drafts only when the question says "draft"), for the institution type the question names, newest first. It returns passages with their document metadata. The orchestrator merges them into a **request-local view** of the index (`overlayKb` in `src/services/index.js`: curated chunks plus these passages, vectors computed on the fly) and re-binds retrieval, rerank, composer, verifier and generator to it (`bus.rebind`). Retrieval then fuses three rankings with RRF: BM25 and hashed vectors over the whole view, plus the FTS5 order of the corpus passages. Nothing else changes: the no-guess gate, the extractive maker and the checker see one index. If D1 fails or the deadline passes, the corpus step is skipped and the answer uses the curated index; Status reports *degraded*.
@@ -83,7 +98,7 @@ The browser keeps chats; the server is stateless. A request may carry `context` 
 
 | Failure | What the visitor sees | What happens |
 |---|---|---|
-| D1 unavailable | "Usage limits can't be checked right now, so questions are paused" (503, reference id) | Fails closed. Status shows Database and Usage limits down. Sources and How to use still work |
+| D1 unavailable | "Usage limits can't be checked right now, so questions are paused" (503, reference id) | Fails closed. Status shows Database and Usage limits down. Sources and How it works still work |
 | A service throws or times out | "The <service> service didn't respond. Please try again." (503, reference id, retry button) | `ServiceError` names the service. Logged with the trace id |
 | Generator unavailable or refuses (when on) | Normal answer with a notice that it was assembled from sources | Extractive fallback |
 | Question not answerable | "Not in the knowledge base" with the closest sources | No-guess gate. Logged as `no_answer` with a reason |

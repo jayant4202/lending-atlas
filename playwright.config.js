@@ -19,9 +19,10 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // The post-deploy suite (tests/live) also runs here, against the local Worker, so a UI change that
     // would break the production gate fails before release (it did in 1.2.0).
-    { name: "live-suite", testDir: "tests/live", use: { ...devices["Desktop Chrome"] } },
+    { name: "live-suite", testDir: "tests/live", use: { ...devices["Desktop Chrome"], extraHTTPHeaders: { "x-traffic": "test" } } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    { name: "tablet", use: { ...devices["iPad (gen 7)"] } },
     { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },
     { name: "mobile-safari", use: { ...devices["iPhone 14"] } },
   ],

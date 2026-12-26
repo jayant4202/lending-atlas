@@ -20,7 +20,9 @@ Trusted answers per week
 
 Retrieval and answer quality are deliberately separate: a low recall@4 points at chunking, the ontology or ranking; good recall with low answer accuracy points at the gate, maker or checker.
 
-## Dashboard KPIs (built in)
+## Dashboard figures
+
+Usage counts visitors only; our own tests are labelled and left out (2.0.0). Three figures show by default: questions asked, answered from sources and average answer time. The others can be added.
 
 | KPI | Source | Good |
 |---|---|---|
@@ -28,7 +30,7 @@ Retrieval and answer quality are deliberately separate: a low recall@4 points at
 | Answer rate | answered ÷ questions | ≥ 80% of in-scope |
 | Not in knowledge base | `no_answer` share | ≤ 15%, every case triaged |
 | Helpful rating | 👍 ÷ rated | ≥ 85% |
-| p95 / average answer latency | `query_log.latency_ms` | < 300 ms / < 100 ms |
+| p95 / average answer latency | `query_log.latency_ms` | < 5 s / < 2 s (live average about 2.6 s, December 2026) |
 | Cache hit rate | `cache_hit` | Higher is cheaper |
 | Server error rate | 5xx ÷ requests | < 0.5% |
 | Rate-limited requests | 429 count | Low; spikes mean abuse or shared IPs |

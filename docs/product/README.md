@@ -16,7 +16,7 @@ For product managers, BAs and anyone deciding what Lending Atlas should do next.
 ## Product principles
 
 1. **Never guess.** A clear "not in the knowledge base" with the nearest sources beats a fluent wrong answer. The threshold lives in code and config and is measured every build.
-2. **Every point is cited.** One click or hover shows the document, paragraph, issue date and when it was last verified.
+2. **Every point is cited.** One tap opens the exact text with its document, paragraph, issue date and when it was last verified.
 3. **Cite only what is verified.** Only text checked against the regulator can be cited, enforced in code at build time and again by the checker, never by the model.
 4. **Fail clearly.** Every error says what happened and what to do next, with a reference id.
 5. **Balance cost, latency and accuracy, in that order of reversibility.** Extractive answers are free and instant; generation is an opt-in upgrade with hard caps.

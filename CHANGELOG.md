@@ -4,11 +4,36 @@ All notable changes to Lending Atlas. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
+A redesign built around asking a question and checking the answer, plus three accuracy fixes. One additive migration (`0003_traffic.sql`). Retrieval, the maker and checker, the knowledge base, the evaluation cases and the usage limits are unchanged.
+
 ### Added
+- **Follow-ups in the same chat:** the question box stays under the latest answer, so a follow-up needs no extra step.
+- **Every point opens its exact source on the page**, by tap, mouse or keyboard: beside the answer on wide screens, under the point on phones and tablets. The cited sentence is highlighted and shown first, with the status, dates and a link to the publisher.
+- **Traffic label:** `request_log.traffic` and `query_log.traffic` (`visitor` or `test`). Our smoke and live tests send `x-traffic: test`. It is only a label: limits, rate limits and logging don't read it.
+- Sources: search and filters are kept in the address, so a view can be shared or reloaded.
+- Tests: a tablet profile, ten screen sizes, both themes on every screen and answer state, the theme picker, old links with Back and Forward, and saved data from 1.2.3.
 - `npm run check:docs`, also in CI: links, indexes, record order and rollback plans, the same check in every project.
 
+### Changed
+- **Ask is the home screen**, and Home and Ask share one question box. The menu is Ask, Sources and How it works. "How to use" is part of How it works; Dashboard and Status moved to the footer. Every old link still works.
+- "Not covered" is a plain result with the closest sources, not a warning.
+- The free-question limit is stated once, and the character count appears only near the limit.
+- Dashboard: three figures, one colour per chart, no empty tiles, custom charts under "Add your own charts and figures".
+- Status: a list in plain words, with technical detail behind a tap.
+- A still drawing of the source library replaces the animated background.
+
 ### Fixed
+- **The dashboard counted our own tests as visitors' questions** (32 of 33 in 30 days). It now counts visitors only and says how many it left out. Older rows can't be told apart, so they are left out too and expire after 30 days.
+- **The site described a larger library than the one that is live.** Counts now come from the live source list, the internal document is no longer counted (ISSUES #3), and the 1.2.0 history entry says the larger library isn't available until it is loaded. Both update by themselves.
+- **"Usually in well under a second"** is now "usually within a few seconds"; the live average was about 2.6 seconds.
+- A slow "questions left" reply could turn Ask back on after the limit was used.
+- Back and Forward work between screens. A typed question survives errors, reloads and moving between screens.
 - The daily live test failed when an earlier browser had already used the week's question. It now accepts the switched-off Ask button, which is correct behaviour.
+
+### Removed
+- The animated background and its generator (`npm run gen:background`), the Home dashboard summary, the playable workflow and step-by-step guide, sparklines and per-category chart colours.
 
 ## [1.2.3] - 2026-12-21
 
