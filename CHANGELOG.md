@@ -30,6 +30,7 @@ A redesign built around asking a question and checking the answer, plus three ac
 - **"Usually in well under a second"** is now "usually within a few seconds"; the live average was about 2.6 seconds.
 - A slow "questions left" reply could turn Ask back on after the limit was used.
 - On a 320 px screen with a wide system font, as on many Linux and some Android devices, the header pushed the theme button off the edge.
+- Operations guide: Cloudflare preview builds stay off. The old advice could have run branch code against the production database.
 - Back and Forward work between screens. A typed question survives errors, reloads and moving between screens.
 - The daily live test failed when an earlier browser had already used the week's question. It now accepts the switched-off Ask button, which is correct behaviour.
 
