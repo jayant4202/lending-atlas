@@ -9,6 +9,7 @@
     "node": ">=22.5"
   },
   "scripts": {
+    "check:docs": "node scripts/check-docs.mjs",
     "build": "node scripts/build-kb.mjs && node scripts/eval.mjs",
     "build:kb": "node scripts/build-kb.mjs",
     "gen:background": "node scripts/gen-background.mjs",

@@ -2,6 +2,11 @@
 
 All notable changes to Lending Atlas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Detailed per-release notes, including rollback, are in [docs/engineering/VERSION-HISTORY.md](docs/engineering/VERSION-HISTORY.md).
 
+## [Unreleased]
+
+### Added
+- `npm run check:docs`, also in CI: links, indexes, record order and rollback plans, the same check in every project.
+
 ## [1.2.3] - 2026-12-21
 
 Closes the six Cloudflare Workers "Potential vulnerability scan" issues. Nothing was exposed; the site answered scanner probes with its home page and HTTP 200, which looked like a hit. No data migration.
