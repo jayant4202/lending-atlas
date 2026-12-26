@@ -21,7 +21,7 @@
 | Useful coverage | Live answer rate (answered ÷ in-scope questions) | n/a | ≥ 80% |
 | | "Not in KB" rate on in-scope questions | n/a | ≤ 15%, every gap triaged weekly |
 | Retrieval quality | recall@4 / MRR on the golden set | 1.0 / 0.925 | ≥ 0.95 / ≥ 0.9 with 60+ cases |
-| Speed | p95 answer latency | about 2 ms in-process | < 300 ms end to end |
+| Speed | Average answer time, visitors only | 2.6 s live (tests included, December 2026) | < 2 s end to end |
 | Cost | Cost per answer | $0 | ≤ $0.03 with generation on |
 
 ## 3. Now: v1.0.x "Live and verified" (December 2026)
@@ -38,6 +38,8 @@
 | **1.2.0 ready (2026-12-16):** full-text RBI corpus (1,780 documents, 21,115 distinct passages, free-plan load in 3 daily runs), chats with follow-ups on Ask, Sources facets, question meter, mic animation, 8-hue charts with trends, proprietary licence, fixes for the failed 1.1.0 smoke and CI | Owner's 14-point review |
 | **1.2.1 ready (2026-12-16):** fixes the failed 1.2.0 live suite (copy-bound selectors, ambiguous label), stops Cloudflare injecting its analytics beacon, runs the live suite before release, and replaces the background with quiet edge rails that speed up while answering | 1.2.0 smoke run 49779686979; owner feedback on the background |
 | **1.2.1 shipped (2026-12-16)**, production smoke and live suite green. **1.2.2 ready (2026-12-21):** fixes the four CodeQL code-scanning alerts (ReDoS in log redaction, dynamic tab-loader lookup, two parser sanitisation regexes) with no behaviour change | GitHub code scanning on the 1.2.1 push |
+| **2.0.0 ready (2026-12-26):** redesign around asking and checking an answer, follow-ups in the same chat, sources that open in place, dashboard that counts visitors only, and three corrected claims | Owner's redesign brief; audit of 1.2.3 |
+| **Owner decision:** raise `QUESTIONS_PER_SESSION` from 1 to 3 so visitors can use follow-ups. Free, because answers are assembled without a model | Follow-ups are the main addition in 2.0.0, and one question a week hides them (ISSUES #19) |
 | **1.2.2 shipped (2026-12-21)**: CodeQL 0 open alerts. **1.2.3 ready (2026-12-21):** closes the six Cloudflare vulnerability-scan issues; probes now get a 315-byte 404 instead of the home page, and unknown API routes cost no D1 rows | Cloudflare Workers Issues |
 | **Owner action (optional, free):** a WAF custom rule on the jayantgoswami.com zone blocking `/.env`, `/.git`, `*.php`, `/wp-`, `/actuator` stops probes before they count against the Worker's 100,000 free requests a day (the workers.dev address is outside the zone) | Probe volume is about 100 a day today, so not urgent |
 | **Owner action:** add "Require code scanning results" (CodeQL, high or higher) to the default-branch ruleset, so a new alert blocks the merge like the other gates | Code scanning runs today but does not block |
@@ -56,7 +58,7 @@
 | Ontology: late payment ↔ penal charges, EMI delay, and other synonyms from "not in KB" logs (ISSUES #1) | Fewer low-confidence answers |
 | KB additions: KYC Master Direction, NBFC scale-based regulation, card tokenisation, recovery agents, BBPS | Coverage asked for in the brief ("advisories etc.") |
 | Weekly failure review dashboard: top unanswered and 👎 questions, retrieval vs answer split | Close the loop faster |
-| Show public-only KB counts on the dashboard (ISSUES #3) | Consistency |
+| Stop weak answers to off-topic questions, and treat SARFAESI and other recovery law as lending (ISSUES #20, #21) | Trust: "not covered" must be right |
 | Relax the IP subject for shared networks (ISSUES #2) | Fewer false "already used" |
 
 ## 5. Later: v1.4+ "Generative and extensible" (Q1–Q2 2027)
@@ -88,7 +90,7 @@
 | Late-payment question answered from the playbook, not the penal-charges circular (ISSUES #1; since 1.1.0 the playbook is excluded, so re-test) | S3 |
 | Topics only covered by unverified documents answer "not covered" (ISSUES #9) | S3 |
 | Lockfile missing (ISSUES #6) | S3 |
-| Dashboard KB counts include the restricted document (ISSUES #3) | S3 |
+| Off-topic questions can get a weak answer; SARFAESI is called out of scope (ISSUES #20, #21) | S3 |
 | Linear chunk scan in retrieval; move to postings-only candidate generation past 1,000 chunks | Debt |
 | Concurrent duplicate POSTs with one idempotency key both run (ISSUES #12) | S3 |
 | Corpus titles come from the RBI index, which can differ slightly from the page heading (VERIFICATION 1.2.0) | S3 |
@@ -100,7 +102,7 @@
 |---|---|---|---|
 | KB goes stale as RBI amends directions | High | Wrong answers | Monthly review, 120-day stale warnings, `last_verified` shown on every citation |
 | Visitors treat answers as legal advice | Medium | Reputational | Disclaimer page in every footer, advice refusals, every source opens on rbi.org.in |
-| One question a week is too few to judge the product | Medium | Fewer return visits | Example questions, interactive guide and How it works explain it without spending the question; `QUESTIONS_PER_SESSION` is config |
+| One question a week is too few to judge the product | Medium | Fewer return visits | Example questions and How it works explain it without spending the question; follow-ups need a higher limit (ISSUES #19); `QUESTIONS_PER_SESSION` is config |
 | Live generation enabled without a live test | Low | Cost or quality surprise | Enablement checklist in SETUP, mocked tests, daily cap |
 | Bot Fight Mode blocks legitimate visitors or CI | Medium | Broken demo | Smoke via workers.dev, VPN test in the launch checklist |
 | Shared-IP visitors blocked by the weekly pass | Medium | Lost demo views | ISSUES #2, v1.1 |

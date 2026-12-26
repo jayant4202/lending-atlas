@@ -6,6 +6,7 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [2.0.0](#200--ask-and-check) | 2026-12-26 | Redesign around asking and checking an answer; follow-ups in the same chat; dashboard counts visitors only | 1.10.1 (new preview image and screenshots needed) |
 | [1.2.3](#123--scanner-probes-get-a-real-404) | 2026-12-21 | Close the six Cloudflare "potential vulnerability scan" issues: unknown paths 404 without assets or D1 | 1.10.1 (no change needed) |
 | [1.2.2](#122--code-scanning-fixes) | 2026-12-21 | Fix the four CodeQL alerts (ReDoS in PII redaction, dynamic method call, two HTML-filter regexes) | 1.10.1 (no change needed) |
 | [1.2.1](#121--post-deploy-fixes-and-a-lean-background) | 2026-12-16 | Fix the failed 1.2.0 live suite; stop beacon injection; edge-only animated background | 1.10.1 (no change needed) |
@@ -13,6 +14,72 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 2.0.0 — Ask and check
+
+**Goal.** A product manager, engineer or analyst should see within seconds what Lending Atlas does, ask a question, and check the answer against its source. The number is 2.0.0 because the navigation and every screen changed. No API was removed.
+
+**Why.** An audit of 1.2.3 at eight widths found that phones hid three of seven menu items, Back left the site, tapping a citation left for the RBI website, and there were two question boxes that lost each other's text. Three claims on the site were also wrong. Three directions were designed and scored by an independent reviewer. The owner chose the second ("Shelf", 83 out of 100) with the first one's in-place sources on phones and tablets, plus a follow-up box in the chat.
+
+### What shipped
+
+| Area | Change |
+|---|---|
+| Ask | One question box on the home screen. After an answer it sits under it, ready for a follow-up in the same chat |
+| Answer | The direct answer first, then supporting points. Each has a button that opens the exact source text and a link to the publisher |
+| Not covered | A plain result with the closest sources |
+| Navigation | Ask, Sources, How it works. On phones these sit at the bottom, always visible. Dashboard, Status and the information pages are in the footer |
+| Sources | Search first, filters behind a button, both kept in the address |
+| Dashboard | Visitors' questions only, three figures, one colour per chart |
+| Look | Portfolio type, spacing, buttons and theme menu; a still bookshelf drawn from the live source list, where the withdrawn document leans |
+| Front end | One 62 KB script split into seven modules. Sources, Dashboard and Status load only when opened |
+
+### Accuracy fixes
+
+| Claim | Finding | Fix |
+|---|---|---|
+| Dashboard usage | 32 of 33 questions in 30 days cited the smoke test's document | Tests label themselves; the dashboard counts rows labelled `visitor` |
+| Size of the library | Text described the larger library, which isn't loaded | Text and counts follow `/api/sources` and `/api/health` |
+| Answer time | "Well under a second"; the live average was 2.58 s over 7 days | "Usually within a few seconds" |
+
+**Past data.** Nothing is deleted. Rows from before this release have no label, are left out of usage figures and expire after 30 days. The dashboard starts near zero and says when counting started. Anyone could send the label, but all it does is leave their own question out of the figures.
+
+### Operator changes
+
+- Migration `0003_traffic.sql` runs automatically during the deploy. It adds two nullable columns and one index.
+- No new secrets or variables.
+- `QUESTIONS_PER_SESSION` is still 1 in production, so a visitor can't use the follow-up box until it is raised (ISSUES #19).
+
+### Verification
+
+Full results: [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26-pre-release-local). Unit **85/85**, evaluation unchanged, end-to-end **255 passed, 96 skipped, 0 failed**. **Not verified:** production, real phones, screen readers, and voice input with a real microphone.
+
+### Optimised
+
+| What | Before (1.2.3) | After (2.0.0) |
+|---|---|---|
+| JavaScript, all files | 75,822 B | 69,295 B |
+| CSS | 39,974 B | 24,238 B |
+| HTML | 27,774 B | 18,768 B |
+| Transferred, first screen | 55.4 KB | 47.0 KB |
+| Lighthouse, phone (performance / accessibility / best practices / SEO) | 97 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| Lighthouse, desktop | 100 in all four | 100 in all four |
+| Layout shift, first screen (phone / desktop) | 0.100 / 0.043 | 0 / 0 |
+| Taps from arriving to seeing a cited source, starting from an example | 3, and the last one leaves the site | 2 on a wide screen, 3 on a phone, without leaving |
+| End-to-end tests | 24 | 58 |
+
+### Known issues
+
+ISSUES #19 (one question a week makes follow-ups unusable), #20 (off-topic questions that share a word with a source can get a weak answer) and #21 (SARFAESI questions are called out of scope).
+
+### Rollback
+
+Return to **1.2.3** (commit `4ed55ae`, live today): Cloudflare → Workers & Pages → lending-atlas → Deployments → 1.2.3 → **Rollback**, then revert the 2.0.0 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Side effects:** the old interface returns, along with the three wrong claims, and the dashboard counts tests again. Links shared from 2.0.0 with filters in the address open Home.
+- **Database:** leave the new columns. 1.2.3 ignores them and writes rows with no label, so questions asked during a rollback are left out of the figures when 2.0.0 returns.
+- **Visitors' browsers:** saved chats, theme and custom charts work in both versions.
+- **Linked system:** roll back Lending Atlas first. The portfolio only needs to go back if its preview image was already replaced.
 
 ## 1.2.3 — Scanner probes get a real 404
 

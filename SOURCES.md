@@ -12,16 +12,17 @@ Every third-party asset and every knowledge-base source, with its origin and lic
 | `@axe-core/playwright` (dev) | see package.json | MPL-2.0 | Accessibility checks |
 | `@lhci/cli` (dev) | see package.json | Apache-2.0 | Lighthouse budgets |
 
-The front end has no dependencies: charts, tooltips, popovers and the voice integration are written in plain JavaScript in `public/`.
+The front end has no dependencies: charts, tooltips, the theme menu and the voice integration are written in plain JavaScript in `public/`.
 
 ## Visual assets
 
 | Asset | Origin | Licence |
 |---|---|---|
-| `public/favicon.svg` (atlas mark) | Original, made for this project | Proprietary, all rights reserved (this repository, see LICENSE) |
+| `public/favicon.svg` (three books, redrawn in 2.0.0) | Original, made for this project | Proprietary, all rights reserved (this repository, see LICENSE) |
 | Fonts | System font stack (no font files shipped) | n/a |
-| Icons in the UI | Unicode characters and inline CSS shapes | n/a |
-| Chart colours | Categorical palette validated for colour-vision deficiency (light and dark), see `public/styles.css` | n/a |
+| Bookshelf on the Ask screen (2.0.0) | Original, drawn with HTML and CSS from the live source list. No institution's logo is used | Proprietary, all rights reserved (see LICENSE) |
+| Icons in the UI (2.0.0) | Original line drawings, inline SVG, plus Unicode arrows and signs | Proprietary, all rights reserved (see LICENSE) |
+| Chart colours | One accent colour and one neutral per theme, see `public/styles.css` | n/a |
 
 ## Knowledge-base sources
 
@@ -48,7 +49,7 @@ The Reserve Bank of India's publications are public documents. Lending Atlas quo
 | `infra-*`, `playbook-*` | Original editorial explainers (LOS/LMS/ledger, payments and refunds, fraud and risk, integrations and SDK security, credit products) | This repository | uncertain |
 | `internal-collections-sop` (restricted) | Fictional demo SOP to test access control | This repository | uncertain |
 
-Exact source URLs are in each file's front matter under `kb/docs/` and are shown in the app's Sources tab.
+Exact source URLs are in each file's front matter under `kb/docs/` and are shown on the app's Sources page.
 
 ## Full-text source corpus (1.2.0)
 

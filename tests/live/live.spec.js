@@ -4,8 +4,8 @@
 // The same file runs before release against a local Worker (npm run test:live:local).
 import { test, expect } from "@playwright/test";
 
-const TABS = ["home", "ask", "dashboard", "sources", "status", "how", "guide"];
-const FOOTER_PAGES = [["About", "page-about"], ["Disclaimer", "page-disclaimer"], ["Privacy", "page-privacy"], ["Licence", "page-licence"], ["Version history", "page-versions"]];
+const SCREENS = ["sources", "how", "ask"];
+const FOOTER_PAGES = [["Dashboard", "view-dashboard"], ["Status", "view-status"], ["About", "view-about"], ["Disclaimer", "view-disclaimer"], ["Privacy", "view-privacy"], ["Licence", "view-licence"], ["Version history", "view-versions"]];
 // Answering costs a visitor their weekly question; a limit or capacity notice is a correct response too.
 const LIMIT_CODES = ["weekly_limit", "daily_capacity"];
 
@@ -26,15 +26,16 @@ test("home page loads with security headers and no console errors", async ({ pag
   expect(res.headers()["content-security-policy"]).toContain("default-src 'self'");
   expect(res.headers()["strict-transport-security"]).toContain("max-age=63072000");
   expect(res.headers()["cache-control"], "edge must not inject scripts (Web Analytics off)").toContain("no-transform");
-  const home = page.locator("#panel-home");
+  await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
+  const home = page.locator("#view-ask");
   await expect(home.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(home.locator("#q")).toBeVisible();
-  await expect(page.locator("#examples button").first()).toBeVisible();
-  for (const id of TABS) {
-    await page.locator(`#tab-${id}`).click();
-    await expect(page.locator(`#tab-${id}`)).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(`#panel-${id}`)).toBeVisible();
-    await expect(page.locator(`#panel-${id} h1`)).toBeAttached();
+  await expect(page.locator("#tries button").first()).toBeVisible();
+  for (const id of SCREENS) {
+    const link = page.getByRole("navigation", { name: "Main" }).locator(`a[href="#${id}"]`);
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(`#view-${id} h1`)).toBeVisible();
   }
   for (const [name, id] of FOOTER_PAGES) {
     await page.getByRole("contentinfo").getByRole("link", { name, exact: true }).click();
@@ -45,12 +46,11 @@ test("home page loads with security headers and no console errors", async ({ pag
 
 test("one real question is answered with citations", async ({ page }) => {
   await page.goto("/");
-  const home = page.locator("#panel-home");
+  const home = page.locator("#view-ask");
   // The projects share the runner's IP, so an earlier one may have used the week's question. The page then turns
   // Ask off, which is the right response. Wait until it knows, or the click below waits for a button that never enables.
-  const used = page.locator("#quota .used");
-  await expect(used.or(page.locator("#quota .pill", { hasText: /ready|free questions|left/ })).first()).toBeVisible({ timeout: 15_000 });
-  if (await used.count()) { await expect(home.locator("#ask-btn")).toBeDisabled(); return; }
+  await expect(page.locator("#q-note[data-ready]")).toBeAttached({ timeout: 15_000 });
+  if (await home.locator("#ask-btn").isDisabled()) { await expect(home.locator("#q-note")).toContainText(/\d/); return; }
   await home.locator("#q").fill("When does a term loan become an NPA?");
   await home.locator("#ask-btn").click();
   const answer = home.getByRole("article", { name: "Answer" }).or(home.getByRole("alert"));
@@ -58,5 +58,7 @@ test("one real question is answered with citations", async ({ page }) => {
   const code = await answer.getAttribute("data-code");
   if (LIMIT_CODES.includes(code)) return; // the runner's IP already used this week's question
   expect(code, "an error card other than a limit notice is a failure").toBeNull();
-  await expect(home.locator("a.cite").first()).toHaveAttribute("href", /rbi\.org\.in/);
+  const cite = home.locator(".cite").first();
+  if ((await cite.getAttribute("aria-expanded")) === "false") await cite.click();
+  await expect(home.locator(".source a").first()).toHaveAttribute("href", /rbi\.org\.in/);
 });

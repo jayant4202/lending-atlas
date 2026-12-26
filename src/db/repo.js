@@ -2,6 +2,8 @@
 // concatenation of values), every list query is bounded, and every table has a retention purge.
 
 const now = () => Date.now();
+// Dashboard label only: 'test' for our own checks, 'visitor' for everyone else. Nothing that limits or logs reads it.
+const trafficOf = (row) => (row.traffic === "test" ? "test" : "visitor");
 
 export function makeRepo(db) {
   const has = Boolean(db);
@@ -69,18 +71,18 @@ export function makeRepo(db) {
     // ---- logs ----
     async logRequest(f) {
       await run(
-        `INSERT INTO request_log (created_at, trace_id, method, path, route, status, duration_ms, visitor_hash, error_code, client, colo, country)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
-        now(), f.trace_id, f.method, f.path, f.route, f.status, f.duration_ms, f.visitor_hash, f.error_code, f.client, f.colo, f.country);
+        `INSERT INTO request_log (created_at, trace_id, method, path, route, status, duration_ms, visitor_hash, error_code, client, colo, country, traffic)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+        now(), f.trace_id, f.method, f.path, f.route, f.status, f.duration_ms, f.visitor_hash, f.error_code, f.client, f.colo, f.country, trafficOf(f));
     },
     async logQuery(q) {
       await run(
         `INSERT OR IGNORE INTO query_log (created_at, trace_id, visitor_hash, query_masked, query_enc, query_hash, status, reason, confidence,
-           sub_questions, bullets, citations, cited_docs, evidence, checker_dropped, mode, cache_hit, latency_ms, input_tokens, output_tokens, kb_version)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)`,
+           sub_questions, bullets, citations, cited_docs, evidence, checker_dropped, mode, cache_hit, latency_ms, input_tokens, output_tokens, kb_version, traffic)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)`,
         now(), q.trace_id, q.visitor_hash, q.query_masked, q.query_enc, q.query_hash, q.status, q.reason, q.confidence,
         q.sub_questions, q.bullets, q.citations, q.cited_docs, q.evidence, q.checker_dropped, q.mode, q.cache_hit, q.latency_ms,
-        q.input_tokens, q.output_tokens, q.kb_version);
+        q.input_tokens, q.output_tokens, q.kb_version, trafficOf(q));
     },
     async queryExists(traceId) {
       return Boolean(await first("SELECT 1 AS ok FROM query_log WHERE trace_id = ?1", traceId));
@@ -94,26 +96,30 @@ export function makeRepo(db) {
     },
 
     // ---- metrics (aggregates only; never returns question text) ----
+    // Usage counts visitors only. Our own checks, and rows from before the traffic column, are counted apart.
     async metrics(sinceMs) {
-      const [totals, byStatus, byReason, daily, feedback, docs, requests, latencies] = await Promise.all([
+      const [totals, byStatus, byReason, daily, feedback, docs, requests, latencies, left, since] = await Promise.all([
         first(`SELECT COUNT(*) AS questions, COUNT(DISTINCT visitor_hash) AS visitors, AVG(latency_ms) AS avg_latency,
                  SUM(cache_hit) AS cache_hits, SUM(checker_dropped) AS checker_dropped, SUM(bullets) AS bullets,
                  SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, AVG(confidence) AS avg_confidence
-               FROM query_log WHERE created_at >= ?1`, sinceMs),
-        all("SELECT status, COUNT(*) AS n FROM query_log WHERE created_at >= ?1 GROUP BY status", sinceMs),
-        all("SELECT COALESCE(reason, 'answered') AS reason, COUNT(*) AS n FROM query_log WHERE created_at >= ?1 GROUP BY reason ORDER BY n DESC LIMIT 10", sinceMs),
+               FROM query_log WHERE traffic = 'visitor' AND created_at >= ?1`, sinceMs),
+        all("SELECT status, COUNT(*) AS n FROM query_log WHERE traffic = 'visitor' AND created_at >= ?1 GROUP BY status", sinceMs),
+        all("SELECT COALESCE(reason, 'answered') AS reason, COUNT(*) AS n FROM query_log WHERE traffic = 'visitor' AND created_at >= ?1 GROUP BY reason ORDER BY n DESC LIMIT 10", sinceMs),
         all(`SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, COUNT(*) AS questions,
                  SUM(CASE WHEN status IN ('answered','partial') THEN 1 ELSE 0 END) AS answered,
                  SUM(CASE WHEN status = 'no_answer' THEN 1 ELSE 0 END) AS no_answer,
                  CAST(AVG(latency_ms) AS INTEGER) AS avg_latency
-               FROM query_log WHERE created_at >= ?1 GROUP BY day ORDER BY day LIMIT 400`, sinceMs),
-        all("SELECT rating, COALESCE(reason, '-') AS reason, COUNT(*) AS n FROM feedback WHERE created_at >= ?1 GROUP BY rating, reason", sinceMs),
-        all("SELECT cited_docs FROM query_log WHERE created_at >= ?1 AND cited_docs IS NOT NULL AND cited_docs != '' ORDER BY created_at DESC LIMIT 5000", sinceMs),
+               FROM query_log WHERE traffic = 'visitor' AND created_at >= ?1 GROUP BY day ORDER BY day LIMIT 400`, sinceMs),
+        all("SELECT rating, COALESCE(reason, '-') AS reason, COUNT(*) AS n FROM feedback WHERE created_at >= ?1 AND trace_id IN (SELECT trace_id FROM query_log WHERE traffic = 'visitor') GROUP BY rating, reason", sinceMs),
+        all("SELECT cited_docs FROM query_log WHERE traffic = 'visitor' AND created_at >= ?1 AND cited_docs IS NOT NULL AND cited_docs != '' ORDER BY created_at DESC LIMIT 5000", sinceMs),
         first(`SELECT COUNT(*) AS requests, SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END) AS errors_5xx,
-                 SUM(CASE WHEN status = 429 THEN 1 ELSE 0 END) AS limited FROM request_log WHERE created_at >= ?1`, sinceMs),
-        all("SELECT latency_ms FROM query_log WHERE created_at >= ?1 ORDER BY created_at DESC LIMIT 5000", sinceMs),
+                 SUM(CASE WHEN status = 429 THEN 1 ELSE 0 END) AS limited FROM request_log WHERE traffic = 'visitor' AND created_at >= ?1`, sinceMs),
+        all("SELECT latency_ms FROM query_log WHERE traffic = 'visitor' AND created_at >= ?1 ORDER BY created_at DESC LIMIT 5000", sinceMs),
+        first(`SELECT SUM(CASE WHEN traffic = 'test' THEN 1 ELSE 0 END) AS test, SUM(CASE WHEN traffic IS NULL THEN 1 ELSE 0 END) AS unlabelled
+               FROM query_log WHERE created_at >= ?1`, sinceMs),
+        first("SELECT MIN(created_at) AS at FROM query_log WHERE traffic IN ('visitor', 'test')"),
       ]);
-      return { totals, byStatus, byReason, daily, feedback, docs, requests, latencies: latencies.map((r) => r.latency_ms) };
+      return { totals, byStatus, byReason, daily, feedback, docs, requests, latencies: latencies.map((r) => r.latency_ms), left, since: since?.at ?? null };
     },
     async recentHealth(sinceMs) {
       return first(`SELECT COUNT(*) AS requests, SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END) AS errors,

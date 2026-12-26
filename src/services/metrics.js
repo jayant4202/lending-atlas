@@ -12,13 +12,22 @@ const ratio = (a, b) => (b ? Number((a / b).toFixed(3)) : null);
 // Plain-language labels for stored codes (the codes stay unchanged in the database and the API rows).
 const HUMAN = { answered: "Answered", partial: "Partly answered", no_answer: "Not covered", not_in_kb: "Not in verified sources", low_confidence: "Match too weak", out_of_scope: "Outside lending and payments", advice: "Asked for advice", unsafe_input: "Blocked input" };
 
+// What visitors can see: restricted documents are not part of the library the site describes.
+function publicStats(kb) {
+  const docs = kb.docs.filter((d) => d.access === "public");
+  const chunks = kb.chunks.filter((c) => c.access === "public");
+  const count = (list) => list.reduce((o, k) => { o[k] = (o[k] || 0) + 1; return o; }, {});
+  return { docs: docs.length, chunks: chunks.length, byType: count(docs.map((d) => d.docType)), byEvidence: count(docs.map((d) => d.evidence)), byProduct: count(docs.flatMap((d) => d.products)), sectionEvidence: count(chunks.map((c) => c.evidence)) };
+}
+
 export function kbDatasets(kb) {
+  const pub = publicStats(kb);
   const entries = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
   return [
-    { id: "kb_docs_by_type", label: "Knowledge base: documents by type", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(kb.stats.byType) },
-    { id: "kb_docs_by_evidence", label: "Knowledge base: documents by evidence level", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(kb.stats.byEvidence) },
-    { id: "kb_sections_by_evidence", label: "Knowledge base: sections by evidence level", group: "Knowledge base", kind: "category", unit: "sections", rows: entries(kb.stats.sectionEvidence) },
-    { id: "kb_docs_by_product", label: "Knowledge base: documents per product", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(kb.stats.byProduct).slice(0, 15) },
+    { id: "kb_docs_by_type", label: "Knowledge base: documents by type", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(pub.byType) },
+    { id: "kb_docs_by_evidence", label: "Knowledge base: documents by evidence level", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(pub.byEvidence) },
+    { id: "kb_sections_by_evidence", label: "Knowledge base: sections by evidence level", group: "Knowledge base", kind: "category", unit: "sections", rows: entries(pub.sectionEvidence) },
+    { id: "kb_docs_by_product", label: "Knowledge base: documents per product", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(pub.byProduct).slice(0, 15) },
     { id: "kb_docs_by_access", label: "Knowledge base: documents by access level", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(kb.stats.byAccess) },
   ];
 }
@@ -63,9 +72,10 @@ async function corpusDatasets(db) {
 
 export async function buildMetrics({ repo, kb, evalResult, days, db = null }) {
   const since = Date.now() - days * 86400000;
+  const pub = publicStats(kb);
   const base = {
     range: { days, since: new Date(since).toISOString() },
-    kb: { version: kb.version, docs: kb.stats.docs, chunks: kb.stats.chunks, terms: kb.stats.terms, oldestVerified: kb.stats.oldestVerified },
+    kb: { version: kb.version, docs: pub.docs, chunks: pub.chunks, terms: kb.stats.terms, oldestVerified: kb.stats.oldestVerified },
     eval: evalResult ? { ...evalResult.metrics, ranAt: evalResult.ranAt, kbVersion: evalResult.kbVersion } : null,
   };
   let usage = null;
@@ -104,6 +114,9 @@ export async function buildMetrics({ repo, kb, evalResult, days, db = null }) {
         requests: m.requests?.requests || 0,
         errorRate: ratio(m.requests?.errors_5xx || 0, m.requests?.requests || 0),
         rateLimited: m.requests?.limited || 0,
+        // Said on the dashboard: how many questions these figures leave out, and since when visitors are counted.
+        leftOut: { test: m.left?.test || 0, unlabelled: m.left?.unlabelled || 0 },
+        countingSince: m.since ? new Date(m.since).toISOString() : null,
       };
       usageDatasets = [
         { id: "questions_by_day", label: "Questions per day", group: "Usage", kind: "series", unit: "questions", rows: m.daily.map((d) => ({ label: d.day, value: d.questions })) },

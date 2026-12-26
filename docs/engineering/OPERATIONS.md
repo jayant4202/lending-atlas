@@ -19,7 +19,7 @@
 |---|---|---|
 | Commit | GitHub Desktop | `.githooks/pre-commit` blocks `.dev.vars`/`.env` files, staged secrets (gitleaks) and failing unit tests |
 | Push (any branch) | GitHub Actions `ci.yml` | Build plus eval gate, gitleaks (full history), `npm audit`, bundle check, generated files not committed · Semgrep · unit · Playwright (5 browsers, axe, resilience, security) · Lighthouse budgets |
-| Deploy | Cloudflare Workers Builds | On `lending-atlas-main`: `npm run build`, then `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Other branches: `npx wrangler versions upload` (preview, no deploy) |
+| Deploy | Cloudflare Workers Builds | On `lending-atlas-main`: `npm run build`, then `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Other branches aren't built here: preview builds are off, and `ci.yml` checks the bundle with `wrangler deploy --dry-run` |
 | Verify | GitHub Actions `smoke.yml` | Waits until `/api/health/live` reports the pushed commit, runs `scripts/smoke.sh` and the live browser suite. Also daily |
 
 ### Release checklist
@@ -35,7 +35,7 @@
 1. **Hook:** `git config core.hooksPath .githooks`, and install `node` and `gitleaks` (Homebrew).
 2. **D1:** done. Production database `lending-atlas` (`b44c6f15-b6a3-4bac-9c5c-2c2b512d634d`) is set in `wrangler.jsonc`. To recreate it: `npx wrangler d1 create lending-atlas`, then replace the id. A placeholder id makes the deploy fail with `code: 7404` (ISSUES.md → Incidents).
 3. **Secrets:** `VISITOR_HASH_KEY` (required) and `PII_KEYRING` (recommended); commands in [SETUP.md → Secrets](SETUP.md#secrets).
-4. **Workers Builds** (Cloudflare → Workers & Pages → lending-atlas → Settings → Build → Connect): repository `jayant4202/lending-atlas`, production branch `lending-atlas-main`, build command `npm run build`, deploy command `npm run deploy:ci`, non-production deploy command `npx wrangler versions upload`, root `/`. If migrations fail with an authentication error, add **Account · D1 · Edit** to the build token.
+4. **Workers Builds** (Cloudflare → Workers & Pages → lending-atlas → Settings → Build → Connect): repository `jayant4202/lending-atlas`, production branch `lending-atlas-main`, build command `npm run build`, deploy command `npm run deploy:ci`, root `/`. Under **Branch control**, keep **Enable Preview Builds** off: the default `npx wrangler preview` fails without a `previews` block, and `npx wrangler versions upload` can publish a public URL that runs branch code against the production database. Turn it on only with a separate preview database. If migrations fail with an authentication error, add **Account · D1 · Edit** to the build token.
 5. **Custom domain:** declared in `wrangler.jsonc`; confirm it under Settings → Domains & Routes after the first deploy.
 6. **Repository ruleset** on `lending-atlas-main`: *Restrict deletions* and *Block force pushes*. Don't require signed commits (GitHub Desktop commits aren't signed). Optionally require the `ci.yml` checks.
 7. **Bot protection:** see [SECURITY.md → Hardening](../../SECURITY.md#hardening-the-owner-should-do-in-cloudflare).

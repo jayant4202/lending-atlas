@@ -11,6 +11,7 @@ Lending Atlas is a public demo with no accounts. This page is the plain-language
 | Your question | To answer it, to measure answer quality and to improve the knowledge base | Personal identifiers are removed before processing (PAN, Aadhaar, card, account and UPI ids, email, phone, IP). The masked text is stored. The original is stored only encrypted (AES-256-GCM, rotatable keys) | 30 days |
 | Your 👍/👎 and reason | To find wrong or missing answers | Linked only to the answer reference and the daily pseudonym | 30 days |
 | Request metadata (path, status, duration, browser class, Cloudflare data centre and country) | Reliability, security, debugging | No IPs, cookies, query strings or bodies in logs | 30 days in D1. Cloudflare Workers Logs per the account's retention |
+| Whether a request came from a visitor or from our own tests | So the dashboard counts visitors only | A label our tests send; nothing about you | 30 days in D1 |
 
 Nothing is sold, shared for advertising or used to profile you. There are no third-party scripts, fonts or trackers. Cloudflare Web Analytics (cookieless) can be turned on by the operator; it is off by default.
 

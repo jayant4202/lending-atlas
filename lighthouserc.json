@@ -4,7 +4,7 @@
       "startServerCommand": "npm run dev:e2e",
       "startServerReadyPattern": "Ready on",
       "startServerReadyTimeout": 180000,
-      "url": ["http://localhost:8798/", "http://localhost:8798/#dashboard", "http://localhost:8798/#guide"],
+      "url": ["http://localhost:8798/", "http://localhost:8798/#dashboard", "http://localhost:8798/#how"],
       "numberOfRuns": 1,
       "settings": { "preset": "desktop", "chromeFlags": "--headless=new --no-sandbox" }
     },

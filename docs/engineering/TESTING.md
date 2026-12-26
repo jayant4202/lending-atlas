@@ -12,7 +12,7 @@ The single testing document: how Lending Atlas is tested (Part 1), every test ca
 | KB validation | `scripts/build-kb.mjs` | Every build | Metadata, allowed hosts, evidence labels and references |
 | Unit and service | `node:test` (`tests/unit/`) | Pre-commit and CI | Each agent and library in isolation: planner, retriever, reranker, maker, checker, generator (mocked client), PII, crypto, headers, config, ingestion |
 | Integration | `node:test` + `node:sqlite` D1 shim | Pre-commit and CI | The gateway end to end in-process, on the real schema: quota, idempotency, fail-closed paths, RBAC, purge, error envelope |
-| End-to-end | Playwright, 5 profiles (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) | CI | The UI against a real local Worker (`wrangler dev`) with a real local D1: journeys, resilience (mocked outages), security headers and contracts, axe WCAG 2.2 AA on every view |
+| End-to-end | Playwright, 6 profiles (Chromium, Firefox, WebKit, iPad, Pixel 7, iPhone 14) | CI | The UI against a real local Worker (`wrangler dev`) with a real local D1: journeys, resilience (mocked outages), security headers and contracts, axe WCAG 2.2 AA on every view |
 | Performance and quality budgets | Lighthouse CI | CI | Performance ≥ 0.9, accessibility ≥ 0.95, best practices ≥ 0.9, script ≤ 120 KB, total ≤ 300 KB |
 | Security | gitleaks, npm audit, Semgrep | Pre-commit (gitleaks) and CI | No secrets in history, no high or critical production vulnerabilities, no SAST errors |
 | Post-deploy smoke | `scripts/smoke.sh` | After each deploy and daily | Production reports the pushed commit; health, headers, APIs, refusals, one real question, TLS |
@@ -20,7 +20,7 @@ The single testing document: how Lending Atlas is tested (Part 1), every test ca
 
 ### Release testing policy
 
-A release goes out only with every gate green: secret scan, dependency audit, SAST, eval, unit and integration, e2e in all 5 profiles with axe, Lighthouse. After the push, the smoke test and live suite must pass on the deployed commit. Results are recorded below for every release, including what was **not** verified.
+A release goes out only with every gate green: secret scan, dependency audit, SAST, eval, unit and integration, e2e in all 6 profiles with axe, Lighthouse. After the push, the smoke test and live suite must pass on the deployed commit. Results are recorded below for every release, including what was **not** verified.
 
 ### Everyday commands
 
@@ -68,33 +68,44 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | `gateway.test.mjs` | 15 | Headers and trace id on every response; ask answers, sets the cookie, logs request and masked question; input and method validation; Idempotency-Key replay without charge; weekly limit 429 with reopening time; off-topic refusal; 503 when D1 is down while reads work; production without `VISITOR_HASH_KEY` fails closed; daily ceiling 503; API rate limit 429; feedback validation; config, KB and metrics read APIs; internal role only with the token; scheduled purge; service failure maps to a named 503 |
 | `ingest.test.mjs` | 5 | Sourced section with a reference passes; without one fails; section can't out-rank its document; source host allow-list; missing metadata and bad dates |
 
-### End-to-end (`tests/e2e/`, 24 tests × 5 profiles)
+### End-to-end (`tests/e2e/`, 58 tests, 6 profiles)
 
 | Spec | Test |
 |---|---|
-| app | Home: assistant, glance KPIs and charts (with axe) |
-| app | Ask journey on #ask: example question → cited, checked answer → citation popover → feedback (with axe) |
-| app | The same assistant moves between Home and Ask, keeping the typed question |
-| app | No-answer: an off-topic question says so instead of guessing |
-| app | Advice requests are declined with a pointer to the rules |
-| app | Multi-part question renders a section per part and the workflow trace |
-| app | Mic: second click stops listening at once (fake speech APIs, counts aborts) |
-| app | Dashboard: multi-colour series, captions, area fills; custom chart and KPI persist; Export PDF uses print (with axe) |
-| app | Chart tooltip appears on hover and focus; table view available |
-| app | Sources: every card links to rbi.org.in in a new tab; restricted document absent |
-| app | Status matrix: 9 service rows with status and metrics; canary passes (with axe) |
-| app | How it works: stages selectable and playable (with axe) |
-| app | How to use: steps, live limits ("one question every 7 days"), Try this question fills the box (with axe) |
-| app | Footer pages: About, Disclaimer, Privacy, Licence, Version history open in the same tab; no portfolio link |
-| app | Tabs: keyboard navigation with arrow keys, Home/End and deep links (desktop only) |
-| app | Theme menu: Dark, Light, System persist; axe in dark mode |
-| resilience | Weekly limit: clear message with the reopening time and no retry button |
-| resilience | Service outage: names the problem, shows a reference and offers retry |
-| resilience | Network failure and timeout show connection messages |
-| resilience | Retry reuses the same Idempotency-Key |
-| resilience | Status page shows an outage when health is unreachable |
-| resilience | Dashboard survives a metrics failure with a clear message |
-| resilience | Security headers and API contracts on the real Worker (cross-site POST refused, generation off) |
+| app | Ask screen: one question box, examples, the shelf matches the live source list, no figures or charts |
+| app | **Main journey on every profile:** ask, read the answer, open its citation, reach the publisher's page |
+| app | A source opens beside the answer on wide screens and under its point elsewhere |
+| app | Citations from the keyboard: Enter opens, Escape returns |
+| app | Follow-up in the box under the answer: same chat, context sent, earlier answer kept |
+| app | Chats: rename, new, switch, reload, delete |
+| app | Saved chats, theme and custom charts from 1.2.3 survive |
+| app | Not covered; advice declined; cases of one rule; several parts; rating; voice |
+| app | Old links, Back and Forward |
+| app | Sources: search, filters, address, reload, no match |
+| app | Dashboard: visitors only, one colour, own chart and figure, PDF, daily charts by arrow key, empty state |
+| app | Status, How it works, live library description, footer pages, `/` shortcut |
+| theme | Dark by default, remembered, System follows the device, keyboard, open tabs in step, bad saved value |
+| layout | Ten sizes from 320 to 1920 px, phone landscape and 200% zoom: no screen or answer state scrolls sideways |
+| layout | Both themes: axe on every screen, and on nine answer states at 375 and 1280 px |
+| layout | At 320 px: menu fully in view, targets at least 44 px |
+| layout | At 320 px with a wide system font, as on Linux: no screen scrolls sideways and menu labels keep clear of the edge |
+| resilience | Weekly limit, a late limit reply, outage, network failure, retry with the same key, progress while answering, failed follow-up, offline, character count, status and dashboard failures, security headers and API contracts |
+
+Layout tests run once, in Chromium, because they set their own sizes.
+
+#### Changed in 2.0.0, and why
+
+| Test | Change |
+|---|---|
+| Home summary; Home and Ask keep separate answers; background centre band; busy background | Removed: those parts no longer exist |
+| Citation popover | Replaced by opening the source on the page |
+| Multi-colour charts | Now checks for one colour per chart |
+| How it works player; How to use steps | Replaced by checks on the combined page |
+| Tabs with arrow keys | Replaced by links, history and focus checks |
+| Status matrix | Same ten services, now a list |
+| Live suite | New ids, and the seven screens reached through the menu and footer. Commit, health, header, console and answer checks are unchanged |
+
+No evaluation case, security check or accessibility rule was weakened, and `EVAL_MIN_PASS` is unchanged.
 
 #### Added in 1.2.0
 
@@ -116,13 +127,29 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 
 ### Manual checks (per release)
 
-- Ask three questions on a phone over mobile data; check the citation popover by tapping.
+- Ask three questions on a phone over mobile data; open a source by tapping its paragraph button, then send a follow-up with the keyboard open.
 - Voice input in Chrome desktop and Safari iOS.
 - Export PDF from the dashboard in Chrome and Safari, and check the layout.
 - Try from a VPN or cloud machine (Bot Fight Mode check).
 - Spot-check 5 sourced statements against rbi.org.in ([VERIFICATION.md](VERIFICATION.md#spot-check-per-release)).
 
 ## Part 3: Test results by release
+
+### v2.0.0 (2026-12-26), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**, unchanged: recall@4 1.0, MRR 0.972, faithfulness 1.0, leaks 0 | `scripts/eval.mjs` |
+| Unit, service, integration | **85 / 85 passed** (3 new: traffic label stored, visitors counted apart from tests, the label gives no way round limits, rate limits or logging) | `node --test tests/unit` |
+| End-to-end | **255 passed, 96 skipped, 0 failed** | Playwright against `wrangler dev` + local D1 |
+| Lighthouse | **100 in all four categories** on Ask, Sources, How it works, Dashboard and Status (desktop), Ask and Dashboard (phone). Layout shift 0 | Lighthouse with the project's desktop preset, and its phone default |
+| Lighthouse budgets | Script 31.7 KB of 120 KB and total 58.3 KB of 300 KB on the heaviest screen | same |
+| Real weekly limit | One question answered, then Ask turns off, the date is shown and the box still takes text, on phone and desktop sizes | local Worker with the production limit |
+| Smoke script, local | 38 / 39; the one failure is "no build commit", expected outside Workers Builds | `scripts/smoke.sh http://localhost:8798` |
+| Screens reviewed by eye | Every screen and answer state at least once. The main screens on phone, tablet and desktop in both themes; the error states and legal pages in one theme per size | screenshots |
+| `npm` commands | **Not run as such:** npm isn't installed on the release machine. Each command's underlying script was run directly. CI runs the real ones | |
+| First CI run (commit `bb1a453`) | **8 failed:** 6 from a Safari console error about a viewport setting, 1 from the header at 320 px with Linux fonts, 1 Firefox crash (ISSUES #10). Fixed here; the next CI run confirms the Linux results | GitHub Actions |
+| Production, real phones, screen readers, a real microphone | **Not run** | |
 
 ### v1.2.3 (2026-12-21), pre-release, local
 

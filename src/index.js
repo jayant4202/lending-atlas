@@ -40,6 +40,9 @@ function notFoundPage(method) {
 const SERVICE_LABEL = { query: "question understanding", retrieval: "search", rerank: "ranking", composer: "answer writing", verifier: "answer checking", generator: "live generation", policy: "access control" };
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,64}$/;
 const TRACE_ID = /^[0-9a-f]{32}$/;
+// Our own checks say so with `x-traffic: test`. It is a label for the dashboard, never a permission: limits, rate
+// limits and logging don't read it, so a visitor who sends it only leaves their own question out of the usage figures.
+const trafficOf = (request) => (request.headers.get("x-traffic") === "test" ? "test" : "visitor");
 const REASONS = new Set(["wrong", "incomplete", "outdated", "irrelevant", "unclear", "other"]);
 
 export default {
@@ -49,7 +52,7 @@ export default {
     const trace = startTrace(request);
     const cfg = loadConfig(env);
     const repo = makeRepo(env.DB);
-    const state = { route: "unknown", visitor: null, errorCode: null, setCookie: null };
+    const state = { route: "unknown", visitor: null, errorCode: null, setCookie: null, traffic: trafficOf(request) };
 
     let response;
     try {
@@ -78,7 +81,7 @@ export default {
     }
     if (state.setCookie) response.headers.append("set-cookie", state.setCookie);
 
-    const fields = { ...requestFields(request, url, trace), route: state.route, status: response.status, duration_ms: Date.now() - started, visitor_hash: state.visitor, error_code: state.errorCode };
+    const fields = { ...requestFields(request, url, trace), route: state.route, status: response.status, duration_ms: Date.now() - started, visitor_hash: state.visitor, error_code: state.errorCode, traffic: state.traffic };
     log(response.status >= 500 ? "error" : response.status >= 400 ? "warn" : "info", "request", fields);
     if (cfg.requestLogEnabled && repo.available && !NO_D1_LOG.has(state.route)) {
       ctx.waitUntil(repo.logRequest(fields).catch((e) => log("warn", "request_log_failed", { message: e?.message })));
@@ -320,7 +323,7 @@ async function logQuery({ env, cfg, repo, trace, state, q, answer, latency, cach
     }
     const sections = answer.sections || [];
     await repo.logQuery({
-      trace_id: trace.traceId, visitor_hash: state.visitor, query_masked: (answer.query || redactPII(q)).slice(0, cfg.maxQueryChars), query_enc: enc,
+      trace_id: trace.traceId, visitor_hash: state.visitor, traffic: state.traffic, query_masked: (answer.query || redactPII(q)).slice(0, cfg.maxQueryChars), query_enc: enc,
       query_hash: await sha256Hex(normalize(answer.query || "")), status: answer.status, reason: answer.reason || null,
       confidence: sections.length ? Math.max(...sections.map((s) => s.confidence?.score || 0)) : 0,
       sub_questions: sections.length || 1, bullets: sections.reduce((a, s) => a + s.bullets.length, 0), citations: answer.citations?.length || 0,

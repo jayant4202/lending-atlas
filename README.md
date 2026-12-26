@@ -2,29 +2,27 @@
 
 **An AI co-pilot for teams building lending and payments products at Indian banks, NBFCs and fintechs.**
 
-Lending Atlas answers questions from product managers, engineers, business and data analysts, and operations and compliance teams about RBI rules on digital lending, gold loans, cards, prepaid instruments, credit lines on UPI, IRAC and provisioning, co-lending, payment aggregators, authentication and failed-transaction TATs. Every point in an answer is quoted from a source and cited to its paragraph: a human-verified curated layer, plus (since 1.2.0) a full-text corpus of 1,780 RBI Master Directions, Master Circulars, amendments and notifications quoted word for word and labelled as automated. Evidence levels are enforced in code. **If the verified sources don't cover a question, it says so instead of guessing.**
+Lending Atlas answers questions from product managers, engineers, business and data analysts, and operations and compliance teams about RBI rules on digital lending, gold loans, cards, prepaid instruments, credit lines on UPI, IRAC and provisioning, co-lending, payment aggregators, authentication and failed-transaction TATs. Every point in an answer is cited to its paragraph in a source that was checked against RBI's published text. A larger full-text library of 1,780 RBI documents is built but not loaded in production yet. Evidence levels are enforced in code. **If the verified sources don't cover a question, it says so instead of guessing.**
 
 - **Live demo:** https://lending-atlas.apps.jayantgoswami.com (one free question per visitor per week)
 - **Case study:** https://jayantgoswami.com/case-studies/lending-atlas
-- **Status:** v1.2.0, prototype. Live AI generation is built but **off**. Answers are assembled from verbatim source sentences, so they cost nothing and cannot hallucinate.
+- **Status:** v2.0.0, prototype. Live AI generation is built but **off**. Answers are assembled from sentences in the sources, so they cost nothing and add no claims of their own.
 
 ## What it does
 
 | Feature | How |
 |---|---|
 | Ask by typing or voice | Text box, or the browser's own speech recognition (`en-IN`), with a listening animation; no audio reaches the server |
-| Chats | The Ask tab keeps several chats in your browser: follow up in plain words ("what about NBFCs?"), rename, delete, return later with context. Follow-ups steer retrieval only, so they never add claims |
-| Question meter | "Questions asked X · Y left this week" under each question box |
+| Follow-ups and chats | The question box stays under the answer, so the next question continues the same chat ("what about NBFCs?"). Chats are kept in your browser and can be renamed, deleted or reopened. Follow-ups steer retrieval only, so they never add claims |
 | Grounded, structured answers | Bulleted points per sub-question, each with a numbered citation and a source-match label; only verified sources are cited |
-| Citations UX | Hover or focus a citation to see document, section, paragraph reference, issue date and verification date; click to open the source |
+| Checking a source | Each point has a button that opens the exact source text beside it, with the cited sentence highlighted, its status and dates, and a link to the publisher. Works by tap, mouse and keyboard |
 | No-guess boundaries | Out-of-scope, low-confidence, advice-seeking and injection attempts get a clear "won't guess" answer with the nearest sources |
-| Home | The assistant plus a glance at the dashboard (four KPIs, two charts) |
-| Dashboard | Multi-coloured KPI tiles and charts with plain-language captions: usage, answer rate, "not covered" rate, feedback, latency, offline eval, KB coverage. Build your own charts and KPIs; export to PDF |
-| Sources | Curated and corpus documents in one list: search plus filters for organisation, institution type, credit product, document type, status and year; each card opens the publisher's page |
-| Status | A services × status / metrics matrix, including a canary question through the full maker–checker workflow |
-| How it works, How to use | A selectable, playable view of the answer workflow; a five-step interactive guide |
+| Sources | Search first, filters behind a button, both kept in the address |
+| How it works | How to use it, then each step from question to answer |
+| Dashboard | Visitors' questions only (our own tests are left out), answer rate and time, release tests, source coverage. Add your own charts and figures; export to PDF |
+| Status | Every service in plain words, including a test question through the full maker–checker workflow |
 | Footer pages | About, Disclaimer, Privacy, Licence and Version history, each in the same tab |
-| Theme | Dark, Light or System from a menu; an animated payments-and-AI background that pauses for reduced motion |
+| Theme | Dark (default), Light or System from a menu |
 
 ## Architecture in one picture
 
@@ -50,10 +48,10 @@ Details: [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) an
 
 The golden set (25 questions, including 5 that must be refused) runs on every build, and the build fails if quality drops:
 
-| Metric | v1.0.0 |
+| Metric | v2.0.0 |
 |---|---|
 | Retrieval recall@4 | 100% |
-| Retrieval MRR | 0.925 |
+| Retrieval MRR | 0.972 |
 | Answer accuracy | 100% |
 | No-answer accuracy | 100% |
 | Faithfulness (every point traceable to a source sentence) | 100% |
@@ -87,7 +85,7 @@ npm run test:e2e
 npm run lighthouse
 ```
 
-63 unit, integration and service tests. 115 end-to-end tests across Chromium, Firefox, WebKit, mobile Chrome and mobile Safari, with axe accessibility checks. Lighthouse budgets. Results per release: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
+85 unit, integration and service tests. 58 end-to-end tests on six profiles (Chromium, Firefox, WebKit, tablet, mobile Chrome and mobile Safari), with axe accessibility checks in both themes and ten screen sizes. Lighthouse budgets. Results per release: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
 ## Documentation
 
