@@ -52,21 +52,21 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 ### Verification
 
-Full results: [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26-pre-release-local). Unit **85/85**, evaluation unchanged, end-to-end **248 passed, 91 skipped, 0 failed**. **Not verified:** production, real phones, screen readers, and voice input with a real microphone.
+Full results: [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26-pre-release-local). Unit **85/85**, evaluation unchanged, end-to-end **255 passed, 96 skipped, 0 failed**. **Not verified:** production, real phones, screen readers, and voice input with a real microphone.
 
 ### Optimised
 
 | What | Before (1.2.3) | After (2.0.0) |
 |---|---|---|
-| JavaScript, all files | 75,822 B | 68,961 B |
-| CSS | 39,974 B | 24,149 B |
-| HTML | 27,774 B | 18,804 B |
-| Transferred, first screen | 55.4 KB | 46.8 KB |
+| JavaScript, all files | 75,822 B | 69,295 B |
+| CSS | 39,974 B | 24,238 B |
+| HTML | 27,774 B | 18,768 B |
+| Transferred, first screen | 55.4 KB | 47.0 KB |
 | Lighthouse, phone (performance / accessibility / best practices / SEO) | 97 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
 | Lighthouse, desktop | 100 in all four | 100 in all four |
 | Layout shift, first screen (phone / desktop) | 0.100 / 0.043 | 0 / 0 |
 | Taps from arriving to seeing a cited source, starting from an example | 3, and the last one leaves the site | 2 on a wide screen, 3 on a phone, without leaving |
-| End-to-end tests | 24 | 56 |
+| End-to-end tests | 24 | 58 |
 
 ### Known issues
 

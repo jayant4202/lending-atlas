@@ -29,6 +29,7 @@ A redesign built around asking a question and checking the answer, plus three ac
 - **The site described a larger library than the one that is live.** Counts now come from the live source list, the internal document is no longer counted (ISSUES #3), and the 1.2.0 history entry says the larger library isn't available until it is loaded. Both update by themselves.
 - **"Usually in well under a second"** is now "usually within a few seconds"; the live average was about 2.6 seconds.
 - A slow "questions left" reply could turn Ask back on after the limit was used.
+- On a 320 px screen with a wide system font, as on many Linux and some Android devices, the header pushed the theme button off the edge.
 - Back and Forward work between screens. A typed question survives errors, reloads and moving between screens.
 - The daily live test failed when an earlier browser had already used the week's question. It now accepts the switched-off Ask button, which is correct behaviour.
 

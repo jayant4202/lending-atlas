@@ -85,7 +85,7 @@ npm run test:e2e
 npm run lighthouse
 ```
 
-85 unit, integration and service tests. 56 end-to-end tests on six profiles (Chromium, Firefox, WebKit, tablet, mobile Chrome and mobile Safari), with axe accessibility checks in both themes and ten screen sizes. Lighthouse budgets. Results per release: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
+85 unit, integration and service tests. 58 end-to-end tests on six profiles (Chromium, Firefox, WebKit, tablet, mobile Chrome and mobile Safari), with axe accessibility checks in both themes and ten screen sizes. Lighthouse budgets. Results per release: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
 ## Documentation
 

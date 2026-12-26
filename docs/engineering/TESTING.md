@@ -68,7 +68,7 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | `gateway.test.mjs` | 15 | Headers and trace id on every response; ask answers, sets the cookie, logs request and masked question; input and method validation; Idempotency-Key replay without charge; weekly limit 429 with reopening time; off-topic refusal; 503 when D1 is down while reads work; production without `VISITOR_HASH_KEY` fails closed; daily ceiling 503; API rate limit 429; feedback validation; config, KB and metrics read APIs; internal role only with the token; scheduled purge; service failure maps to a named 503 |
 | `ingest.test.mjs` | 5 | Sourced section with a reference passes; without one fails; section can't out-rank its document; source host allow-list; missing metadata and bad dates |
 
-### End-to-end (`tests/e2e/`, 56 tests, 6 profiles)
+### End-to-end (`tests/e2e/`, 58 tests, 6 profiles)
 
 | Spec | Test |
 |---|---|
@@ -88,6 +88,7 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | layout | Ten sizes from 320 to 1920 px, phone landscape and 200% zoom: no screen or answer state scrolls sideways |
 | layout | Both themes: axe on every screen, and on nine answer states at 375 and 1280 px |
 | layout | At 320 px: menu fully in view, targets at least 44 px |
+| layout | At 320 px with a wide system font, as on Linux: no screen scrolls sideways and menu labels keep clear of the edge |
 | resilience | Weekly limit, a late limit reply, outage, network failure, retry with the same key, progress while answering, failed follow-up, offline, character count, status and dashboard failures, security headers and API contracts |
 
 Layout tests run once, in Chromium, because they set their own sizes.
@@ -140,13 +141,14 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 |---|---|---|
 | Golden-set eval | **Pass**, unchanged: recall@4 1.0, MRR 0.972, faithfulness 1.0, leaks 0 | `scripts/eval.mjs` |
 | Unit, service, integration | **85 / 85 passed** (3 new: traffic label stored, visitors counted apart from tests, the label gives no way round limits, rate limits or logging) | `node --test tests/unit` |
-| End-to-end | **248 passed, 91 skipped, 0 failed** | Playwright against `wrangler dev` + local D1 |
+| End-to-end | **255 passed, 96 skipped, 0 failed** | Playwright against `wrangler dev` + local D1 |
 | Lighthouse | **100 in all four categories** on Ask, Sources, How it works, Dashboard and Status (desktop), Ask and Dashboard (phone). Layout shift 0 | Lighthouse with the project's desktop preset, and its phone default |
 | Lighthouse budgets | Script 31.7 KB of 120 KB and total 58.3 KB of 300 KB on the heaviest screen | same |
 | Real weekly limit | One question answered, then Ask turns off, the date is shown and the box still takes text, on phone and desktop sizes | local Worker with the production limit |
 | Smoke script, local | 38 / 39; the one failure is "no build commit", expected outside Workers Builds | `scripts/smoke.sh http://localhost:8798` |
 | Screens reviewed by eye | Every screen and answer state at least once. The main screens on phone, tablet and desktop in both themes; the error states and legal pages in one theme per size | screenshots |
 | `npm` commands | **Not run as such:** npm isn't installed on the release machine. Each command's underlying script was run directly. CI runs the real ones | |
+| First CI run (commit `bb1a453`) | **8 failed:** 6 from a Safari console error about a viewport setting, 1 from the header at 320 px with Linux fonts, 1 Firefox crash (ISSUES #10). Fixed here; the next CI run confirms the Linux results | GitHub Actions |
 | Production, real phones, screen readers, a real microphone | **Not run** | |
 
 ### v1.2.3 (2026-12-21), pre-release, local

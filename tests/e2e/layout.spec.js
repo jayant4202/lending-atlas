@@ -1,7 +1,7 @@
 // Every screen and every answer state, at every width we support, in both themes: nothing scrolls sideways, touch
 // targets are big enough and the contrast is readable. One browser is enough for layout, so this runs in Chromium.
 import { test, expect } from "@playwright/test";
-import { answerOf, expectAccessible, expectNoSideScroll, freshVisitor } from "./helpers.js";
+import { answerOf, expectAccessible, expectNoSideScroll, freshVisitor, loaded } from "./helpers.js";
 
 const SIZES = [[320, 640], [375, 812], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080], [844, 390], [720, 450]]; // the last two: a phone on its side, and 1440 px at 200% zoom
 const SCREENS = ["home", "sources", "how", "dashboard", "status", "about", "disclaimer", "privacy", "licence", "versions"];
@@ -48,6 +48,22 @@ for (const [w, h] of SIZES) test(`${w} x ${h}: no screen or answer state scrolls
     await expectNoSideScroll(page, `${name} at ${w}`);
     await expect(page.locator("#q"), `${name} at ${w} keeps the question box`).toBeVisible();
   }
+});
+
+// Each system has its own font, and Linux's is much wider than a Mac's. Verdana and DejaVu Sans stand in for it anywhere.
+test("320 x 640 with a wide system font: nothing scrolls sideways", async ({ page }) => {
+  await page.route("**/styles.css*", async (route) => { const res = await route.fetch(); await route.fulfill({ response: res, body: (await res.text()).replace(/--font: [^;]+;/, '--font: Verdana, "DejaVu Sans", sans-serif;') }); });
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const s of SCREENS) {
+    await page.goto(`/#${s}`);
+    if (["sources", "dashboard", "status"].includes(s)) await loaded(page, `#view-${s} :is(.doc, .card, .services li)`);
+    await expectNoSideScroll(page, `${s} with a wide font`);
+    expect(await page.locator(".nav a").evaluateAll((as) => Math.min(...as.map((a) => { const r = document.createRange(); r.selectNodeContents(a); const t = r.getBoundingClientRect(); return Math.min(t.left, innerWidth - t.right); }))), "menu labels keep clear of the edge").toBeGreaterThanOrEqual(8);
+  }
+  await page.goto("/#home");
+  await sendWith(page, { json: base });
+  await page.locator(".cite").first().click();
+  await expectNoSideScroll(page, "answered with a wide font");
 });
 
 for (const t of ["dark", "light"]) {

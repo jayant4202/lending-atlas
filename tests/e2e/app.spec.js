@@ -269,7 +269,7 @@ test("sources: search first, filters behind a button, both in the address", asyn
   await expect(count).toContainText("No sources match");
 });
 
-test("dashboard: visitors only, one colour per chart, own chart and figure persist, PDF export", async ({ page }) => {
+test("dashboard: visitors only, one colour per chart, own chart and figure persist", async ({ page }) => {
   await page.goto("/");
   await ask(page, "When does a term loan become an NPA?");
   await page.goto("/#dashboard");
@@ -291,6 +291,19 @@ test("dashboard: visitors only, one colour per chart, own chart and figure persi
   await page.reload();
   await loaded(page, ".card");
   await expect(page.getByRole("heading", { name: "My doc mix" })).toBeVisible();
+  await expect(page.locator(".figure")).toHaveCount(4);
+  await page.getByRole("button", { name: "Remove My doc mix" }).click();
+  await expect(page.locator(".card")).toHaveCount(before);
+});
+
+// Its own page load: Playwright's Firefox crashes in an axe scan that follows a locator watching replaced elements (ISSUES.md #10).
+test("dashboard: with an own chart, figure and open table it is accessible and exports as PDF", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("la-dashboard", JSON.stringify({ kpis: [{ id: "evalMrr" }], charts: [{ id: "kb_docs_by_type", type: "bar", title: "My doc mix" }] })));
+  await page.goto("/#dashboard");
+  await loaded(page, ".card");
+  await expect(page.getByRole("heading", { name: "My doc mix" })).toBeVisible();
+  const product = page.locator('[data-chart="kb_docs_by_product"]');
+  await page.getByText("Add your own charts and figures").click();
   await product.getByText("Show as a table").click();
   await expect(product.locator("table")).toBeVisible();
   await expectAccessible(page, "dashboard");
@@ -300,9 +313,6 @@ test("dashboard: visitors only, one colour per chart, own chart and figure persi
   await page.emulateMedia({ media: "print" });
   await expect(page.locator("#print-head")).toBeVisible();
   await expect(page.locator(".top")).toBeHidden();
-  await page.emulateMedia({ media: "screen" });
-  await page.getByRole("button", { name: "Remove My doc mix" }).click();
-  await expect(page.locator(".card")).toHaveCount(before);
 });
 
 const day = (i) => `2026-12-${String(i + 1).padStart(2, "0")}`;

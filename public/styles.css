@@ -84,12 +84,12 @@ select, input:not([type="search"]) { width: 100%; min-height: 2.875rem; padding:
 /* ---------- header, navigation, theme menu, footer ---------- */
 .top { position: sticky; top: 0; z-index: 50; background: var(--bg); }
 .bar { display: flex; align-items: center; gap: clamp(.25rem, 2vw, 1.5rem); min-height: var(--bar); }
-.brand { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.mark { width: 2rem; height: 2rem; }
+.brand { display: flex; align-items: center; gap: .625rem; min-width: 0; min-height: 2.75rem; font-weight: 700; line-height: 1.2; text-decoration: none; } /* the name wraps when a wide font leaves no room */
+.mark { flex: none; width: 2rem; height: 2rem; }
 .mark path { fill: #5b9bc9; }
 .mark path:nth-child(2) { fill: #b9ae90; }
 .mark path:nth-child(3) { fill: #4f9a92; }
-.bar-end { display: flex; align-items: center; gap: var(--s1); margin-left: auto; }
+.bar-end { flex: none; display: flex; align-items: center; gap: var(--s1); margin-left: auto; }
 .nav { display: flex; gap: var(--s1); }
 .nav a { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 .875rem; border-radius: var(--r); color: var(--muted); font-weight: 600; font-size: var(--t-s); text-decoration: none; white-space: nowrap; }
 .nav a:hover { color: var(--text); background: var(--surface); }
@@ -305,7 +305,7 @@ thead th { color: var(--muted); }
 
 /* ---------- phones ---------- */
 @media (max-width: 43.99rem) {
-  .nav { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); }
+  .nav { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(3, auto); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); }
   .nav a { min-height: 3.25rem; padding: 0; border-radius: 0; }
   .nav a:hover { background: var(--surface-2); }
   body { padding-bottom: calc(3.25rem + env(safe-area-inset-bottom)); }

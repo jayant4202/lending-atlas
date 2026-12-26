@@ -13,6 +13,9 @@ const ENTER = new Map([
   ["status", () => import("./status.js").then((m) => m.show())],
   ["versions", corpusNote],
 ]);
+// Chrome on Android can shrink the page above the keyboard, which keeps the question box in view. Other browsers do
+// their own thing and Safari logs an error for the setting, so only browsers that know it are given it.
+if ("virtualKeyboard" in navigator) $("meta[name=viewport]").content += ", interactive-widget=resizes-content";
 const scrolls = new Map();
 let here = null, clicked = false;
 
