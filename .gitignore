@@ -17,3 +17,7 @@ test-results/
 .lighthouseci/
 .corpus-cache/
 corpus-build/
+
+# Cloudflare dashboard exports (account email, open security findings): never commit
+Cloudflare_*.csv
+*SecurityInsights*.csv
