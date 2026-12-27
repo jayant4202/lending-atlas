@@ -52,14 +52,14 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 ### Verification
 
-Full results: [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26-pre-release-local). Unit **85/85**, evaluation unchanged, end-to-end **255 passed, 96 skipped, 0 failed**. **Not verified:** the Firefox-on-Linux dashboard fix (ISSUES #23), production, real phones, screen readers, and voice input with a real microphone.
+Full results: [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26-pre-release-local). Unit **85/85**, evaluation unchanged, end-to-end **255 passed, 96 skipped, 0 failed**. **Not verified:** production, real phones, screen readers, and voice input with a real microphone.
 
 ### Optimised
 
 | What | Before (1.2.3) | After (2.0.0) |
 |---|---|---|
 | JavaScript, all files | 75,822 B | 69,295 B |
-| CSS | 39,974 B | 24,296 B |
+| CSS | 39,974 B | 24,367 B |
 | HTML | 27,774 B | 18,768 B |
 | Transferred, first screen | 55.4 KB | 47.0 KB |
 | Lighthouse, phone (performance / accessibility / best practices / SEO) | 97 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
