@@ -17,7 +17,7 @@ function publicStats(kb) {
   const docs = kb.docs.filter((d) => d.access === "public");
   const chunks = kb.chunks.filter((c) => c.access === "public");
   const count = (list) => list.reduce((o, k) => { o[k] = (o[k] || 0) + 1; return o; }, {});
-  return { docs: docs.length, chunks: chunks.length, byType: count(docs.map((d) => d.docType)), byEvidence: count(docs.map((d) => d.evidence)), byProduct: count(docs.flatMap((d) => d.products)), sectionEvidence: count(chunks.map((c) => c.evidence)) };
+  return { docs: docs.length, chunks: chunks.length, byType: count(docs.map((d) => d.docType)), byEvidence: count(docs.map((d) => d.evidence)), byProduct: count(docs.flatMap((d) => d.products)), byYear: count(docs.map((d) => d.issued.slice(0, 4))), byDoc: Object.fromEntries(docs.map((d) => [d.short, chunks.filter((c) => c.docId === d.id).length])), sectionEvidence: count(chunks.map((c) => c.evidence)) };
 }
 
 export function kbDatasets(kb) {
@@ -28,6 +28,8 @@ export function kbDatasets(kb) {
     { id: "kb_docs_by_evidence", label: "Knowledge base: documents by evidence level", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(pub.byEvidence) },
     { id: "kb_sections_by_evidence", label: "Knowledge base: sections by evidence level", group: "Knowledge base", kind: "category", unit: "sections", rows: entries(pub.sectionEvidence) },
     { id: "kb_docs_by_product", label: "Knowledge base: documents per product", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(pub.byProduct).slice(0, 15) },
+    { id: "kb_docs_by_year", label: "Knowledge base: documents by year of issue", group: "Knowledge base", kind: "category", chart: "column", unit: "documents", rows: Object.entries(pub.byYear).sort().map(([label, value]) => ({ label, value })) },
+    { id: "kb_sections_by_doc", label: "Knowledge base: passages per source", group: "Knowledge base", kind: "category", unit: "passages", rows: entries(pub.byDoc) },
     { id: "kb_docs_by_access", label: "Knowledge base: documents by access level", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(kb.stats.byAccess) },
   ];
 }
@@ -42,7 +44,9 @@ export function evalDatasets(evalResult) {
       { label: "Answer accuracy", value: Math.round(m.answerAccuracy * 100) },
       { label: "No-answer accuracy", value: Math.round(m.noAnswerAccuracy * 100) },
       { label: "Faithfulness", value: Math.round(m.faithfulness * 100) },
+      ...(m.exactCases ? [{ label: "Points that answer the question", value: Math.round(m.pointPrecision * 100) }, { label: "Refused when not covered", value: Math.round(m.refusalAccuracy * 100) }] : []),
     ] },
+    ...(evalResult.topics ? [{ id: "eval_by_topic", label: "Offline evaluation: exact answers by source", group: "Quality (offline eval)", kind: "category", unit: "questions", series: ["right", "wrong"], rows: Object.entries(evalResult.topics).map(([label, values]) => ({ label, value: values.right + values.wrong, values })).sort((a, b) => b.value - a.value) }] : []),
   ];
 }
 

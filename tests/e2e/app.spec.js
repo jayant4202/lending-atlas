@@ -7,10 +7,10 @@ const isWide = (page) => page.evaluate(() => matchMedia("(min-width: 62rem)").ma
 /** Chats sit beside the thread on wide screens and behind a button everywhere else. */
 const openChats = async (page) => { if (await page.locator("#chats-open").isVisible()) { await page.locator("#chats-open").click(); return page.locator("#chats"); } return page.locator("#rail"); };
 
-test("ask screen: one question box, examples and the real shelf; no figures, charts or splash", async ({ page }) => {
+test("ask screen: one question box and examples, centred; no shelf, figures, charts or splash", async ({ page }) => {
   const errors = watchConsole(page);
   await page.goto("/");
-  await loaded(page, ".book.gone");
+  await loaded(page, "#version:not(:empty)");
   await expect(page.getByRole("heading", { level: 1, name: "Ask the rulebook." })).toBeVisible();
   // #q, not getByLabel: in Firefox, getByLabel followed by an axe scan of this page crashes the test browser (ISSUES.md).
   await expect(page.locator("#q")).toBeVisible();
@@ -18,10 +18,9 @@ test("ask screen: one question box, examples and the real shelf; no figures, cha
   await expect(page.locator("#tries button")).toHaveCount(3);
   await expect(page.locator("#q-note")).toContainText(/free questions? left/);
   await expect(page.locator("#view-ask :is(figure, dl)")).toHaveCount(0);
-  const total = (await (await page.request.get("/api/sources")).json()).total;
-  await expect(page.locator("#shelf-text a")).toHaveText(`See all ${total} sources`);
-  await expect(page.locator(".book")).toHaveCount(Math.min(total, 11));
-  await expect(page.locator(".book.gone")).toHaveCount(1);
+  await expect(page.locator("#shelf, .book")).toHaveCount(0);
+  const [left, right] = await page.locator("#ask-form").evaluate((f) => { const r = f.getBoundingClientRect(); return [r.left, document.documentElement.clientWidth - r.right]; });
+  expect(Math.abs(left - right), "the question box is in the middle").toBeLessThan(2);
   await expectAccessible(page, "ask");
   expect(errors).toEqual([]);
 });
@@ -59,7 +58,7 @@ test("main journey: ask, read the answer, open its citation, reach the publisher
 
 test("a source opens where the reader is: beside the answer on wide screens, under its point elsewhere", async ({ page }) => {
   await page.goto("/");
-  const answer = await ask(page, "When does a term loan become an NPA?");
+  const answer = await ask(page, "What is the maximum LTV for a gold loan?");
   const second = answer.locator(".pt").nth(1);
   await second.locator(".cite").click();
   const text = (await second.locator("p").first().textContent()).trim();
@@ -77,7 +76,7 @@ test("a source opens where the reader is: beside the answer on wide screens, und
 test("citations work from the keyboard: Enter opens and moves to the source, Escape returns", async ({ page, isMobile }) => {
   test.skip(isMobile, "keyboard use is a desktop concern");
   await page.goto("/");
-  const answer = await ask(page, "When does a term loan become an NPA?");
+  const answer = await ask(page, "What is the maximum LTV for a gold loan?");
   const cite = answer.locator(".cite").nth(1);
   await cite.focus();
   await page.keyboard.press("Enter");
@@ -102,12 +101,16 @@ test("follow-up: type in the box under the answer, same chat, no extra step", as
   await page.locator("#q").press("Enter");
   const second = await answered(page, 2);
   await expect(page.locator("#thread .turn")).toHaveCount(2);
+  // Touch screens let go of the box on purpose, which closes the keyboard over the answer.
+  if (!(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) await expect(page.locator("#q"), "the cursor stays in the box after Enter").toBeFocused();
   await expect(second).toContainText("Read together with your earlier question.");
   await expect(second).toContainText("₹5 lakh");
   await expect(page.locator("#thread .turn").first()).toBeAttached();
   expect(sent[0].context).toEqual([]);
   expect(sent[1].context).toEqual([{ q: "What is the maximum LTV for a gold loan?" }]);
   await expect(page.locator("#q")).toHaveValue("");
+  // The page glides to the new question; look once it has arrived.
+  await expect.poll(() => page.locator("#thread .turn").last().evaluate((t) => { const y = scrollY, was = window.__y; window.__y = y; return y === was && t.getBoundingClientRect().top < innerHeight; })).toBe(true);
   await expectAccessible(page, "thread");
 });
 
@@ -178,7 +181,7 @@ test("advice requests are declined with a pointer to the rules", async ({ page }
 
 test("cases of one rule: none is put first, and the reader is told to choose", async ({ page }) => {
   await page.goto("/");
-  const answer = await ask(page, "What is the maximum LTV for a gold loan of ₹3 lakh?");
+  const answer = await ask(page, "What is the maximum LTV for a gold loan?");
   await expect(answer).toContainText("Find the one that fits your case");
   await expect(answer.locator(".pt.lead")).toHaveCount(0);
   await expect(answer.locator(".cite[aria-expanded=true]")).toHaveCount(0);
@@ -219,23 +222,23 @@ test("voice: listening is shown, and a second press stops at once", async ({ pag
 
 test("old links, Back and Forward all reach the right screen", async ({ page }) => {
   let n = 0;
-  for (const [hash, heading] of [["", "Ask the rulebook."], ["#home", "Ask the rulebook."], ["#ask", "Ask the rulebook."], ["#sources", "Sources"], ["#how", "How it works"], ["#guide", "How it works"], ["#dashboard", "Dashboard"], ["#status", "Status"], ["#about", "About Lending Atlas"], ["#disclaimer", "Disclaimer"], ["#privacy", "Privacy"], ["#licence", "Licence"], ["#versions", "Version history"], ["#constructor", "Ask the rulebook."]]) {
+  for (const [hash, heading] of [["", "Ask the rulebook."], ["#home", "Ask the rulebook."], ["#ask", "Ask the rulebook."], ["#sources", "Sources"], ["#how", "How it works"], ["#guide", "How it works"], ["#dashboard", "Dashboard"], ["#status", "Status"], ["#about", "Ask the rulebook."], ["#disclaimer", "Disclaimer"], ["#privacy", "Privacy"], ["#licence", "Licence"], ["#versions", "Ask the rulebook."], ["#constructor", "Ask the rulebook."]]) {
     await page.goto(`/?fresh=${++n}${hash}`); // a new load each time, as from a bookmark
     await expect(page.getByRole("heading", { level: 1, name: heading }), hash).toBeVisible();
     await expect(page.locator(".view:visible"), hash).toHaveCount(1);
   }
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await nav.getByRole("link", { name: "Sources" }).click();
-  await expect(page.locator("#sources-h")).toBeFocused();
+  await nav.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.locator("#dashboard-h")).toBeFocused();
   await nav.getByRole("link", { name: "How it works" }).click();
   await expect(nav.getByRole("link", { name: "How it works" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
-  await expect(page.locator("#sources-h")).toBeVisible();
+  await expect(page.locator("#dashboard-h")).toBeVisible();
   await page.goBack();
   await expect(page.locator("#ask-h")).toBeVisible();
   await page.goForward();
-  await expect(page.locator("#sources-h")).toBeVisible();
+  await expect(page.locator("#dashboard-h")).toBeVisible();
 });
 
 test("sources: search first, filters behind a button, both in the address", async ({ page }) => {
@@ -269,16 +272,18 @@ test("sources: search first, filters behind a button, both in the address", asyn
   await expect(count).toContainText("No sources match");
 });
 
-test("dashboard: visitors only, one colour per chart, own chart and figure persist", async ({ page }) => {
+test("dashboard: figures, coloured charts, own chart and figure persist", async ({ page }) => {
   await page.goto("/");
   await ask(page, "When does a term loan become an NPA?");
   await page.goto("/#dashboard");
   await loaded(page, "#counting");
   await expect(page.locator("#counting")).toContainText("Visitors' questions only.");
-  await expect(page.locator(".figure")).toHaveCount(3);
+  await expect(page.locator("#kpis-quality .figure")).toHaveCount(4);
+  await expect(page.locator("#kpis-visitors .figure")).toHaveCount(4);
+  await expect(page.locator(".card .ring").first()).toBeVisible();
   const product = page.locator('[data-chart="kb_docs_by_product"]');
   await expect(product).toBeVisible();
-  expect(await product.locator(".bar1").evaluateAll((bs) => new Set(bs.map((b) => getComputedStyle(b).backgroundColor)).size)).toBe(1);
+  expect(await product.locator(".bar1 i").evaluateAll((bs) => new Set(bs.map((b) => getComputedStyle(b).backgroundColor)).size), "each category has its own colour").toBe(await product.locator(".bar1 i").count());
   const before = await page.locator(".card").count();
   await page.getByText("Add your own charts and figures").click();
   await page.getByRole("combobox", { name: "Chart", exact: true }).selectOption("kb_docs_by_type");
@@ -287,11 +292,11 @@ test("dashboard: visitors only, one colour per chart, own chart and figure persi
   await expect(page.locator(".card")).toHaveCount(before + 1);
   await page.getByRole("combobox", { name: "Figure", exact: true }).selectOption("evalMrr");
   await page.getByRole("button", { name: "Add figure" }).click();
-  await expect(page.locator(".figure")).toHaveCount(4);
+  await expect(page.locator(".figure")).toHaveCount(9);
   await page.reload();
   await loaded(page, ".card");
   await expect(page.getByRole("heading", { name: "My doc mix" })).toBeVisible();
-  await expect(page.locator(".figure")).toHaveCount(4);
+  await expect(page.locator(".figure")).toHaveCount(9);
   await page.getByRole("button", { name: "Remove My doc mix" }).click();
   await expect(page.locator(".card")).toHaveCount(before);
 });
@@ -317,6 +322,7 @@ test("dashboard: with an own chart, figure and open table it is accessible and e
 const day = (i) => `2026-12-${String(i + 1).padStart(2, "0")}`;
 const metricsOf = (usage, datasets) => ({ range: { days: 30 }, kb: { docs: 11, chunks: 62 }, eval: null, usage, datasets });
 test("dashboard: daily charts read out each value by pointer and arrow keys", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-16T12:00:00Z")); // the chart runs up to today
   const rows = Array.from({ length: 16 }, (_, i) => ({ label: day(i), values: { answered: i, no_answer: 1 } }));
   await page.route("**/api/metrics**", (r) => r.fulfill({ json: metricsOf({ questions: 136, answerRate: 0.9, avgLatencyMs: 2600, countingSince: "2026-12-01T00:00:00Z", leftOut: { test: 19, unlabelled: 4 } }, [{ id: "answered_by_day", label: "x", group: "Usage", kind: "stacked", unit: "questions", series: ["answered", "no_answer"], rows }, { id: "latency_by_day", label: "y", group: "P", kind: "series", unit: "ms", rows: rows.map((x, i) => ({ label: x.label, value: 2000 + i * 10 })) }]) }));
   await page.goto("/#dashboard");
@@ -331,12 +337,14 @@ test("dashboard: daily charts read out each value by pointer and arrow keys", as
   await expect(page.locator('[data-chart="latency_by_day"]')).toContainText("Last 7 days: 2.1 s on average");
   await expectAccessible(page, "daily charts");
 });
-test("dashboard: with no visitors yet it says so, and hides empty tiles and charts", async ({ page }) => {
+test("dashboard: with no visitors yet it says so, and draws no empty chart", async ({ page }) => {
   await page.route("**/api/metrics**", (r) => r.fulfill({ json: metricsOf({ questions: 0, answerRate: null, avgLatencyMs: null, countingSince: "2026-12-26T00:00:00Z", leftOut: { test: 19, unlabelled: 0 } }, [{ id: "answered_by_day", label: "x", group: "Usage", kind: "stacked", unit: "questions", series: ["answered", "no_answer"], rows: [] }]) }));
   await page.goto("/#dashboard");
   await loaded(page, "#counting");
   await expect(page.locator("#counting")).toContainText("No visitor questions counted in this period yet.");
-  await expect(page.locator(".figure, .card")).toHaveCount(0);
+  await expect(page.locator('[data-figure="questions"]')).toContainText("0");
+  await expect(page.locator('[data-figure="answerRate"]')).toContainText("None yet");
+  await expect(page.locator(".card")).toHaveCount(0);
 });
 
 test("status: every service in plain words, with the live answer check", async ({ page }) => {
@@ -363,26 +371,29 @@ test("how it works includes how to use, the real limit and an honest answer time
   await expectAccessible(page, "how it works");
 });
 
-test("the site describes only the library that is live, and updates itself when the larger one loads", async ({ page }) => {
-  await page.goto("/#versions");
-  await expect(page.locator("#library-note")).toBeVisible();
-  await expect(page.locator("#version-current")).toContainText("2.0.0");
-  await page.goto("/#about");
-  await expect(page.locator("#view-about")).not.toContainText("payment-network");
-  await page.route("**/api/health", (r) => r.fulfill({ json: { status: "operational", services: [{ id: "corpus", status: "operational" }] } }));
-  await page.goto("/#versions");
-  await expect(page.locator("#library-note")).toBeHidden();
+test("the footer shows the version number only: no history, no About page", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo"), version = (await (await page.request.get("/api/config")).json()).version;
+  await expect(footer.locator("#version")).toHaveText(`Version ${version}`);
+  await expect(footer.getByRole("link")).toHaveText(["Sources", "Status", "Disclaimer", "Privacy", "Licence"]);
+  await expect(page.locator("body")).not.toContainText(/version history/i);
+});
+
+test("only the point that answers is shown, and a near miss is refused", async ({ page }) => {
+  await page.goto("/");
+  await expect((await ask(page, "What is the maximum LTV for a gold loan of ₹3 lakh?")).locator(".pt")).toHaveText([/80 per cent/]);
+  await expect((await ask(page, "What is the maximum LTV for a home loan?")).locator(".pt")).toHaveCount(0);
 });
 
 test("footer pages open in the same tab", async ({ page }) => {
   await page.goto("/");
-  for (const [link, heading, text] of [["About", "About Lending Atlas", "banks, NBFCs and fintechs"], ["Disclaimer", "Disclaimer", "isn't legal, regulatory"], ["Privacy", "Privacy", "deleted automatically after 30 days"], ["Licence", "Licence", "Proprietary software"], ["Version history", "Version history", "1.2.0"]]) {
+  for (const [link, heading, text] of [["Sources", "Sources", "Answers cite only"], ["Disclaimer", "Disclaimer", "isn't legal, regulatory"], ["Privacy", "Privacy", "deleted automatically after 30 days"], ["Licence", "Licence", "Proprietary software"]]) {
     await page.getByRole("contentinfo").getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
     await expect(page.locator("main")).toContainText(text);
     expect(page.context().pages()).toHaveLength(1);
   }
-  await expectAccessible(page, "version history");
+  await expectAccessible(page, "licence");
   await page.getByRole("banner").getByRole("link", { name: "Lending Atlas" }).click();
   await expect(page).toHaveURL(/#home$/);
   await expect(page.locator("#ask-h")).toBeVisible();

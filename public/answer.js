@@ -99,7 +99,7 @@ function point(a, b, lead) {
         panel.addEventListener("keydown", (k) => { if (k.key === "Escape") { if (wide.matches) btn.focus(); else close(btn, true); } });
         open(btn, row, panel);
       }
-      if (wide.matches && e.detail === 0) opened.get(btn).panel.focus(); // opened from the keyboard: go to it, Escape comes back
+      if (wide.matches && e.isTrusted && e.detail === 0) opened.get(btn).panel.focus(); // opened from the keyboard, not by the page itself: go to it, Escape comes back
     });
     cites.append(btn);
   }

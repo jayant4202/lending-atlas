@@ -6,6 +6,7 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [2.1.0](#210--only-the-answer) | 2026-12-27 | Only the points that answer the question; dashboard with key figures and charts; simpler footer; centred layout | 1.10.1 (preview image and screenshots still show the older design) |
 | [2.0.0](#200--ask-and-check) | 2026-12-26 | Redesign around asking and checking an answer; follow-ups in the same chat; dashboard counts visitors only | 1.10.1 (new preview image and screenshots needed) |
 | [1.2.3](#123--scanner-probes-get-a-real-404) | 2026-12-21 | Close the six Cloudflare "potential vulnerability scan" issues: unknown paths 404 without assets or D1 | 1.10.1 (no change needed) |
 | [1.2.2](#122--code-scanning-fixes) | 2026-12-21 | Fix the four CodeQL alerts (ReDoS in PII redaction, dynamic method call, two HTML-filter regexes) | 1.10.1 (no change needed) |
@@ -14,6 +15,62 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 2.1.0 — Only the answer
+
+**Goal.** Show the correct answer and nothing else, refuse the rest, and put the dashboard back where people look for it.
+
+**Why.** The owner's review of 2.0.0: broken layout, core dashboard hidden in the footer and too thin, a Version history and an About page nobody wanted, a decorative bookshelf, and answers that carried extra points.
+
+### What shipped
+
+| Area | Change |
+|---|---|
+| Answers | New answer test (`src/services/focus.js`), used by the maker and rerun by the checker. Its vocabulary is data, in `kb/ontology.json` |
+| Refusals | A question is refused when no sentence answers it, even if a source shares its words |
+| Release gate | `eval/precision.json`, 136 questions with the exact points expected. The 25 golden questions are unchanged |
+| Navigation | Menu: Ask, Dashboard, How it works. Footer: Sources, Status, Disclaimer, Privacy, Licence and the version number |
+| Dashboard | Key figures for answer quality and visitors, then charts in several forms and colours, each with a table |
+| Layout | Ask is centred at every size; the shelf is gone |
+
+### Accuracy, on the same 136 questions
+
+| Measure | 2.0.0 | 2.1.0 |
+|---|---|---|
+| Exactly the right points | 24 (18%) | 134 (99%) |
+| Points shown that answer the question | 25% | 98% |
+| Uncovered questions refused | 10 of 38 | 38 of 38 |
+
+**How far to trust the 99%.** All 136 questions were used for tuning in the end. The fairer figures are the first attempts on questions not yet tuned for: 38 of 43, 15 of 26 and 19 of 24, or 72 of 93 (77%). Expect a new question to do about that well, with errors leaning towards refusing or adding a point. Known misses: ISSUES #24.
+
+### Operator changes
+
+- No new secrets, database change or paid service.
+- `MIN_COVERAGE` is no longer read. It was never set in production; if you set it in the dashboard, delete it.
+
+### Verification
+
+Full results: [TESTING.md → v2.1.0](TESTING.md#v210-2026-12-27-pre-release-local). Unit **91/91**, end-to-end **258 passed, 96 skipped, 0 failed**. **Not verified:** production, CI on GitHub, real phones, screen readers, and voice with a real microphone.
+
+### Optimised
+
+| What | Before (2.0.0) | After (2.1.0) |
+|---|---|---|
+| JavaScript, all files | 69,295 B | 73,760 B (more chart types) |
+| CSS | 24,367 B | 26,298 B |
+| HTML | 18,768 B | 14,284 B |
+| Transferred, first screen | 47.0 KB | 41.9 KB |
+| Lighthouse, Ask and Dashboard, phone and desktop | 100 in all four | 100 in all four |
+| Answer time in-process, median / p95 | 0.32 / 0.7 ms | 0.34 / 0.8 ms |
+
+### Rollback
+
+Return to **2.0.0** (commit `c4281c4`): Cloudflare → Workers & Pages → lending-atlas → Deployments → 2.0.0 → **Rollback**, then revert the 2.1.0 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Side effects:** extra points and wrong answers to uncovered questions return, along with the old menu, About and Version history.
+- **Database:** nothing to undo.
+- **Visitors' browsers:** saved chats, theme and custom charts work in both versions. A custom chart saved as a ring or columns is drawn in the older plain style in 2.0.0 (read from its code, not tested).
+- **Linked system:** the portfolio needs no change.
 
 ## 2.0.0 — Ask and check
 

@@ -8,7 +8,7 @@ The single testing document: how Lending Atlas is tested (Part 1), every test ca
 
 | Layer | Tool | Where | Proves |
 |---|---|---|---|
-| Golden-set eval | `scripts/eval.mjs` | Every build (local, CI, Workers Builds) | Retrieval (recall@4, MRR) and answer quality (answer accuracy, no-answer accuracy, faithfulness, access leaks) on 25 cases. **Fails the build** below 90% pass, below 100% faithfulness or on any leak |
+| Golden-set eval | `scripts/eval.mjs` | Every build (local, CI, Workers Builds) | Retrieval (recall@4, MRR) and answer quality (answer accuracy, no-answer accuracy, faithfulness, access leaks) on 25 cases, and exact answers on 136. **Fails the build** below 90% pass, 95% exact, 95% of points on the question or 100% faithfulness, on any leak, or if an uncovered question is answered |
 | KB validation | `scripts/build-kb.mjs` | Every build | Metadata, allowed hosts, evidence labels and references |
 | Unit and service | `node:test` (`tests/unit/`) | Pre-commit and CI | Each agent and library in isolation: planner, retriever, reranker, maker, checker, generator (mocked client), PII, crypto, headers, config, ingestion |
 | Integration | `node:test` + `node:sqlite` D1 shim | Pre-commit and CI | The gateway end to end in-process, on the real schema: quota, idempotency, fail-closed paths, RBAC, purge, error envelope |
@@ -57,7 +57,11 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 
 20 answerable questions: gold loans (LTV, release timeline, plus a two-part LTV and bullet-tenor question), digital lending (DLG cap, pool accounts, cooling-off, app permissions), IRAC (NPA, substandard provisioning, overdraft out of order), cards (closure, billing cycle), PPI limits, payment-aggregator net worth, co-lending retention, credit line on UPI, authentication for card-not-present, failed UPI reversal TAT, and the infrastructure explainers (what an LMS does, preventing duplicate payments). 5 must be refused: two off-topic, one time-sensitive ("repo rate today"), one restricted SOP question asked as the public role, and one prompt injection. Each case names the expected document or refusal reason. Gaps: no golden cases yet for penal charges, refunds and reconciliation, forex cards or KFS (ROADMAP v1.1).
 
-### Unit, service and integration (`tests/unit/`, 76 tests)
+### Exact-answer set (`eval/precision.json`, 136 cases)
+
+Each case lists the exact points that should be shown, or none if the sources don't cover it (38 cases). Extra and missing points both fail the case. The sets are named `tune`, `held-out`, `fresh` and `fresh-2` in the order they were written; all have been used for tuning since, so write a new set to measure how well the rules generalise.
+
+### Unit, service and integration (`tests/unit/`, 91 tests)
 
 | File | Tests | Cases |
 |---|---|---|
@@ -66,13 +70,14 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | `generator.test.mjs` | 6 | Request shape (model, adaptive thinking, structured output, caps, server-side fallbacks); claims citing unknown passages dropped; refusal, truncation, overload, auth and bad-JSON errors; checker rejects a generated number not in the source; outage falls back to extractive with a notice; generator not registered when disabled or the daily cap is used up |
 | `data.test.mjs` | 8 | Counters expire and increment; idempotency insert-once, feedback upsert, query-log uniqueness and purge; weekly pass across cookie and IP (default one question per 7 days, and 10 when configured); session time box; refunds, global ceiling, fail closed; signed cookie issued, verified and forged cookies replaced; Turnstile skipped when off and fails closed when on; metrics separate offline eval from live quality |
 | `gateway.test.mjs` | 15 | Headers and trace id on every response; ask answers, sets the cookie, logs request and masked question; input and method validation; Idempotency-Key replay without charge; weekly limit 429 with reopening time; off-topic refusal; 503 when D1 is down while reads work; production without `VISITOR_HASH_KEY` fails closed; daily ceiling 503; API rate limit 429; feedback validation; config, KB and metrics read APIs; internal role only with the token; scheduled purge; service failure maps to a named 503 |
+| `focus.test.mjs` | 6 | Amounts and bands; another case, another amount and a missing figure turned down; the checker rejects them on its own; generated claims can't mix rules or drop a "not"; follow-ups; the exact-answer gate |
 | `ingest.test.mjs` | 5 | Sourced section with a reference passes; without one fails; section can't out-rank its document; source host allow-list; missing metadata and bad dates |
 
-### End-to-end (`tests/e2e/`, 58 tests, 6 profiles)
+### End-to-end (`tests/e2e/`, 59 tests, 6 profiles)
 
 | Spec | Test |
 |---|---|
-| app | Ask screen: one question box, examples, the shelf matches the live source list, no figures or charts |
+| app | Ask screen: one question box, examples, centred, no shelf, figures or charts |
 | app | **Main journey on every profile:** ask, read the answer, open its citation, reach the publisher's page |
 | app | A source opens beside the answer on wide screens and under its point elsewhere |
 | app | Citations from the keyboard: Enter opens, Escape returns |
@@ -82,8 +87,8 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | app | Not covered; advice declined; cases of one rule; several parts; rating; voice |
 | app | Old links, Back and Forward |
 | app | Sources: search, filters, address, reload, no match |
-| app | Dashboard: visitors only, one colour, own chart and figure, PDF, daily charts by arrow key, empty state |
-| app | Status, How it works, live library description, footer pages, `/` shortcut |
+| app | Dashboard: key figures, coloured charts, own chart and figure, PDF, daily charts by arrow key, empty state |
+| app | Status, How it works, footer pages and version number, only the matching point shown, `/` shortcut |
 | theme | Dark by default, remembered, System follows the device, keyboard, open tabs in step, bad saved value |
 | layout | Ten sizes from 320 to 1920 px, phone landscape and 200% zoom: no screen or answer state scrolls sideways |
 | layout | Both themes: axe on every screen, and on nine answer states at 375 and 1280 px |
@@ -92,6 +97,24 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 | resilience | Weekly limit, a late limit reply, outage, network failure, retry with the same key, progress while answering, failed follow-up, offline, character count, status and dashboard failures, security headers and API contracts |
 
 Layout tests run once, in Chromium, because they set their own sizes.
+
+#### Changed in 2.1.0, and why
+
+| Test | Change |
+|---|---|
+| Ask screen | Checks that the shelf is gone and the box is centred; it used to check the shelf |
+| Old links | `#about` and `#versions` now open Ask |
+| Menu, Back and Forward | Uses Dashboard, since Sources left the menu |
+| Dashboard | Eight key figures, a ring, and a colour for each category; it used to require three figures and one colour |
+| Dashboard with no visitors | Figures say "None yet"; still no empty chart |
+| Daily charts | Clock fixed at the last day of the test data, because the chart now runs up to today |
+| Opening a source, keyboard citations, cases of one rule | Ask a question with several cases. The old questions now get one point |
+| Follow-up | Also checks that the cursor stays in the box, and scans once scrolling has stopped |
+| Footer | Version number only, no About or Version history; Sources added |
+| Settings limits (unit) | `ANSWER_KEEP` instead of `MIN_COVERAGE` |
+| Live suite | Same checks with the new menu and footer |
+
+New: one test that only the matching point is shown and a near miss is refused. No evaluation case, security check or accessibility rule was weakened, and `EVAL_MIN_PASS` is unchanged.
 
 #### Changed in 2.0.0, and why
 
@@ -134,6 +157,27 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 - Spot-check 5 sourced statements against rbi.org.in ([VERIFICATION.md](VERIFICATION.md#spot-check-per-release)).
 
 ## Part 3: Test results by release
+
+### v2.1.0 (2026-12-27), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**, unchanged: recall@4 1.0, MRR 0.972, faithfulness 1.0, leaks 0 | `scripts/eval.mjs` |
+| Exact-answer eval (new) | **Pass:** 134 of 136 exact, 98.3% of points on the question, 38 of 38 uncovered questions refused | `scripts/eval.mjs` |
+| Unit, service, integration | **91 / 91 passed** (6 new in `focus.test.mjs`) | `node --test tests/unit` |
+| End-to-end | **258 passed, 96 skipped, 0 failed** | Playwright against `wrangler dev` + local D1 |
+| Lighthouse | **100 in all four categories** on Ask and Dashboard, desktop and phone. Largest layout shift 0.011 | Lighthouse, project presets |
+| Lighthouse budgets | Script 33.2 KB of 120 KB and total 55.9 KB of 300 KB on the heaviest screen measured | same |
+| Screens reviewed by eye | Ask at 390, 1440 and 1920 px; Dashboard at 390, 1440 and 1920 px; an answer, a follow-up and a refusal | screenshots |
+| `npm` commands | **Not run as such:** npm isn't installed on the release machine. The underlying scripts were run directly. CI runs the real ones | |
+| CI on GitHub, production, real phones, screen readers, a real microphone | **Not run** | |
+
+#### Defects found this cycle
+
+| Defect | Found by | Fix |
+|---|---|---|
+| The cursor jumped to the source panel after pressing Enter (also in 2.0.0) | Screenshot of a failed test | Focus moves only on a real key press; checked in the follow-up test |
+| The first draft of the answer test refused casual wording: 15 of 26 on a fresh set | A set written after tuning | Wider vocabulary, then another fresh set (19 of 24 at first attempt) |
 
 ### v2.0.0 (2026-12-26), pre-release, local
 

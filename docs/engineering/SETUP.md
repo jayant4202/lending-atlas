@@ -164,7 +164,7 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `RETRIEVAL_TOP_K` | 12 | 3–50 | Candidates from each of BM25 and vector search |
 | `RERANK_TOP_N` | 4 | 1–10 | Chunks kept after reranking |
 | `RRF_K` | 60 | 1–200 | Reciprocal-rank-fusion constant |
-| `MIN_COVERAGE` | 0.5 | 0.1–1 | No-guess gate: share of the question's concepts the best chunk must cover |
+| `ANSWER_KEEP` | 0.8 | 0.5–1 | How close a point must be to the best one to be shown with it. Higher shows fewer points |
 | `MIN_CONFIDENCE` | 0.35 | 0–1 | No-guess gate: minimum reranker score |
 | `MAX_BULLETS` | 6 | 1–12 | Points per answer section |
 | `CHECKER_MAX_REVISIONS` | 1 | 0–3 | Maker–checker revision loops |
@@ -210,6 +210,8 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `KB_MIN_EVIDENCE` | sourced (`uncertain`, `sourced`, `tested`) | Sections of **public** documents below this level are left out of the index; documents left empty are excluded and listed in the build log. Hashed into the KB version. Set `uncertain` only to restore the 1.0 behaviour |
 | `EVAL_VERBOSE` | (unset) | Print every golden-set case |
 | `EVAL_MIN_PASS` | 0.9 | Build fails below this golden-set pass rate, below 100% faithfulness, or on any leak |
+| `EVAL_MIN_EXACT` | 0.95 | Build fails if fewer of the exact-answer questions get exactly the right points |
+| `EVAL_MIN_PRECISION` | 0.95 | Build fails if fewer of the points shown answer the question. Answering an uncovered question always fails |
 | `WORKERS_CI_COMMIT_SHA` / `GITHUB_SHA` / `CF_PAGES_COMMIT_SHA` | set by CI | Build commit reported by `/api/health`. Accepted only if it is a 7–40 character hex SHA; otherwise the build uses `git rev-parse HEAD`, then `local` |
 
 ### Source corpus and chats (1.2.0)

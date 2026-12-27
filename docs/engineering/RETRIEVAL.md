@@ -52,11 +52,22 @@ Each leg returns its top `RETRIEVAL_TOP_K` (12). **Reciprocal rank fusion** comb
 | phrase | 0.08 | Exact multi-word phrase from the question appears |
 | product | 0.05 | The chunk is tagged with a product the question names (full for focused documents, 0.3 for broad ones) |
 
-Weights were tuned on the golden set. Coverage doubles as the no-guess signal: the gate refuses when the best chunk covers less than `MIN_COVERAGE` (0.5) of the question or scores below `MIN_CONFIDENCE` (0.35).
+Weights were tuned on the golden set. The gate refuses when the best chunk scores below `MIN_CONFIDENCE` (0.35). Whether a chunk answers the question is decided sentence by sentence, in the next step.
 
 ## 7. Strict grounding and citations
 
-Only chunks close to the best one are usable (coverage within 0.25 of the top and at least `MIN_COVERAGE × 0.8`, score at least 60% of the top), which keeps weakly related sections out of the answer. The maker cites by chunk and line; the checker verifies each citation was retrieved, readable by the role, and textually supported. See [AGENTIC-WORKFLOWS.md](AGENTIC-WORKFLOWS.md).
+Each sentence in the retrieved chunks takes the **answer test** (`src/services/focus.js`):
+
+| Check | Example of what is turned down | Reason recorded |
+|---|---|---|
+| Same case | A rule for bills when the question is about term loans | `other_case` |
+| Same amount band | The limit above ₹5 lakh for a ₹3 lakh loan | `other_amount` |
+| About what is asked | A line on disclosure when the question is about a charge | `not_asked` |
+| Has a figure, if one is asked for | A scope line for "how many days" | `no_figure` |
+
+Points within `ANSWER_KEEP` (0.8) of the best one are kept. If none pass, the answer is "not covered". The words for cases, aspects and filler live in `kb/ontology.json` (`cases`, `aspects`, `filler`), so they change without code. Known limits: ISSUES #24 and #25.
+
+The maker cites by chunk and line; the checker verifies each citation was retrieved, readable by the role, and textually supported. See [AGENTIC-WORKFLOWS.md](AGENTIC-WORKFLOWS.md).
 
 ## 8. Measuring retrieval separately
 

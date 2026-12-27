@@ -232,6 +232,14 @@
     "late": [
       "overdue",
       "penal charges"
+    ],
+    "pledge": [
+      "against",
+      "collateral"
+    ],
+    "back out": [
+      "cooling off",
+      "exit"
     ]
   },
   "domain_terms": [
@@ -385,5 +393,908 @@
     "ai",
     "model",
     "algorithm"
+  ],
+  "_cases": "Used by src/services/focus.js to decide whether a sentence answers the question asked. `cases`: things a rule can be about. If a question names one, only text about that one may be shown. scope: `required` = the text, its heading or its document must name it; `if-named` = only a sentence that names a different one is refused; `first` = the sentence is about the one it names first. List things the library does NOT cover too, so they are refused. `parents`: a rule about the parent also covers the member (a home loan is a term loan). `axis`: a follow-up that names one set on an axis replaces what was kept from the others on it.",
+  "cases": {
+    "product": {
+      "scope": "required",
+      "members": {
+        "gold-loan": [
+          "gold loan",
+          "gold or silver",
+          "gold",
+          "silver",
+          "jewellery",
+          "jewelry",
+          "ornament"
+        ],
+        "home-loan": [
+          "home loan",
+          "housing loan",
+          "home finance",
+          "mortgage"
+        ],
+        "vehicle-loan": [
+          "car loan",
+          "vehicle loan",
+          "auto loan",
+          "two wheeler loan",
+          "vehicle finance",
+          "bike loan",
+          "scooter loan",
+          "tractor loan"
+        ],
+        "personal-loan": [
+          "personal loan"
+        ],
+        "education-loan": [
+          "education loan",
+          "student loan"
+        ],
+        "property-loan": [
+          "loan against property",
+          "against property",
+          "lap"
+        ],
+        "securities-loan": [
+          "against shares",
+          "against securities",
+          "loan against mutual fund",
+          "margin funding"
+        ],
+        "business-loan": [
+          "business loan",
+          "working capital loan"
+        ],
+        "msme-loan": [
+          "msme loan",
+          "micro enterprise",
+          "small enterprise"
+        ],
+        "consumer-credit": [
+          "consumer credit",
+          "consumer loan"
+        ],
+        "microfinance": [
+          "microfinance loan",
+          "microfinance"
+        ],
+        "credit-card": [
+          "credit card",
+          "card issuer",
+          "cardholder",
+          "card account",
+          "minimum due",
+          "minimum amount due"
+        ],
+        "debit-card": [
+          "debit card"
+        ],
+        "term-loan": [
+          "term loan"
+        ],
+        "overdraft": [
+          "overdraft",
+          "cash credit"
+        ],
+        "bill": [
+          "bill purchased",
+          "bill discounted",
+          "bill discounting",
+          "bill purchase"
+        ],
+        "agri-loan": [
+          "agricultural loan",
+          "agriculture loan",
+          "farm loan",
+          "crop loan",
+          "agricultural",
+          "farm credit",
+          "kisan credit"
+        ],
+        "cre": [
+          "commercial real estate",
+          "cre"
+        ],
+        "savings-account": [
+          "savings account",
+          "current account"
+        ],
+        "deposit": [
+          "fixed deposit",
+          "term deposit",
+          "recurring deposit"
+        ]
+      },
+      "byProduct": true,
+      "parents": {
+        "home-loan": "term-loan",
+        "vehicle-loan": "term-loan",
+        "personal-loan": "term-loan",
+        "education-loan": "term-loan",
+        "property-loan": "term-loan",
+        "business-loan": "term-loan",
+        "consumer-credit": "term-loan"
+      }
+    },
+    "rail": {
+      "scope": "required",
+      "members": {
+        "upi": [
+          "upi",
+          "unified payments interface"
+        ],
+        "imps": [
+          "imps"
+        ],
+        "nach": [
+          "nach",
+          "mandate"
+        ],
+        "aeps": [
+          "aeps"
+        ],
+        "atm": [
+          "atm"
+        ],
+        "pos": [
+          "pos",
+          "point of sale"
+        ],
+        "card-to-card": [
+          "card to card"
+        ],
+        "neft": [
+          "neft"
+        ],
+        "rtgs": [
+          "rtgs"
+        ],
+        "cheque": [
+          "cheque",
+          "check bounce"
+        ],
+        "net-banking": [
+          "net banking",
+          "internet banking"
+        ],
+        "bbps": [
+          "bbps",
+          "bill payment"
+        ],
+        "swift": [
+          "swift"
+        ],
+        "ppi": [
+          "ppi",
+          "prepaid payment instrument",
+          "wallet"
+        ]
+      }
+    },
+    "transfer-kind": {
+      "scope": "if-named",
+      "members": {
+        "merchant": [
+          "merchant"
+        ],
+        "person": [
+          "fund transfer",
+          "money transfer",
+          "transfer",
+          "money sent",
+          "sent money",
+          "send money",
+          "sending money",
+          "not received by",
+          "friend"
+        ]
+      }
+    },
+    "wallet-kind": {
+      "scope": "required",
+      "members": {
+        "small": [
+          "small ppi",
+          "small wallet",
+          "small prepaid",
+          "minimum kyc"
+        ],
+        "full-kyc": [
+          "full kyc"
+        ],
+        "gift": [
+          "gift ppi",
+          "gift card",
+          "prepaid gift",
+          "gift instrument"
+        ]
+      }
+    },
+    "asset-class": {
+      "scope": "first",
+      "members": {
+        "sub-standard": [
+          "sub standard asset",
+          "sub standard",
+          "substandard"
+        ],
+        "doubtful": [
+          "doubtful"
+        ],
+        "loss": [
+          "loss asset"
+        ],
+        "standard": [
+          "standard asset"
+        ]
+      }
+    },
+    "collateral-form": {
+      "scope": "if-named",
+      "members": {
+        "ornaments": [
+          "ornament",
+          "jewellery",
+          "jewelry"
+        ],
+        "coins": [
+          "coin"
+        ],
+        "primary": [
+          "bullion",
+          "primary gold",
+          "gold bar"
+        ]
+      }
+    },
+    "institution": {
+      "scope": "required",
+      "appliesTo": true,
+      "members": {
+        "nbfc": [
+          "nbfc"
+        ],
+        "hfc": [
+          "hfc",
+          "housing finance company",
+          "housing finance companie"
+        ],
+        "cooperative-banks": [
+          "ucb",
+          "cooperative bank",
+          "co operative bank"
+        ],
+        "sfb": [
+          "small finance bank"
+        ],
+        "rrb": [
+          "regional rural bank",
+          "rrb"
+        ],
+        "payment-aggregator": [
+          "payment aggregator"
+        ],
+        "account-aggregator": [
+          "account aggregator"
+        ],
+        "arc": [
+          "asset reconstruction"
+        ],
+        "payments-bank": [
+          "payments bank"
+        ]
+      },
+      "axis": "institution"
+    },
+    "bank-or-not": {
+      "scope": "first",
+      "members": {
+        "non-bank": [
+          "non bank"
+        ],
+        "bank": [
+          "bank"
+        ]
+      },
+      "axis": "institution"
+    },
+    "money-flow": {
+      "scope": "required",
+      "members": {
+        "out": [
+          "disbursal",
+          "disbursed",
+          "disburse"
+        ],
+        "in": [
+          "repayment",
+          "collect repayment",
+          "collect"
+        ]
+      }
+    },
+    "arrangement": {
+      "scope": "required",
+      "members": {
+        "co-lending": [
+          "co lending",
+          "co lent",
+          "colending"
+        ],
+        "digital-lending": [
+          "digital lending",
+          "digital loan",
+          "lending app",
+          "loan app",
+          "dla"
+        ]
+      }
+    },
+    "card-presence": {
+      "scope": "if-named",
+      "members": {
+        "absent": [
+          "card not present",
+          "cnp",
+          "other than card present"
+        ],
+        "present": [
+          "card present"
+        ]
+      }
+    }
+  },
+  "_aspects": "What is being asked about. If a question names one, the sentence (or its heading) must too.",
+  "aspects": {
+    "ltv": [
+      "ltv",
+      "loan to value",
+      "can i borrow",
+      "borrow against"
+    ],
+    "reversal": [
+      "reversal",
+      "reversed",
+      "reverse",
+      "refund",
+      "tat",
+      "turnaround",
+      "turn around",
+      "failed",
+      "credit back",
+      "resolution",
+      "credit adjustment"
+    ],
+    "compensation": [
+      "compensation",
+      "compensate",
+      "penalty",
+      "fine",
+      "what do i get",
+      "pay me"
+    ],
+    "penal-charges": [
+      "penal charge",
+      "penal interest",
+      "late fee",
+      "late payment fee"
+    ],
+    "net-worth": [
+      "net worth",
+      "minimum capital",
+      "capital requirement",
+      "networth"
+    ],
+    "provisioning": [
+      "provision",
+      "provided for",
+      "provide 100"
+    ],
+    "interest-rate": [
+      "interest rate",
+      "rate of interest",
+      "roi",
+      "interest charged"
+    ],
+    "bound": [
+      "maximum",
+      "minimum",
+      "cap",
+      "capped",
+      "limit",
+      "limited",
+      "exceed",
+      "up to",
+      "at least",
+      "at most",
+      "not less than",
+      "not being less than",
+      "ceiling",
+      "highest",
+      "lowest",
+      "biggest",
+      "largest"
+    ],
+    "tenor": [
+      "tenor",
+      "tenure",
+      "maturity period"
+    ],
+    "closure": [
+      "closure",
+      "close",
+      "closed",
+      "closing",
+      "cancel",
+      "full repayment",
+      "shut"
+    ],
+    "release": [
+      "release",
+      "released",
+      "return",
+      "returned",
+      "give back",
+      "given back",
+      "get back",
+      "gets back",
+      "hand back",
+      "handed back",
+      "get my gold"
+    ],
+    "authorisation": [
+      "authorisation",
+      "authorization",
+      "licence",
+      "license"
+    ],
+    "retention": [
+      "retain",
+      "retention",
+      "keep on its books",
+      "minimum share",
+      "share must",
+      "stake"
+    ],
+    "disclosure": [
+      "disclosed",
+      "disclose",
+      "disclosure"
+    ],
+    "exemption": [
+      "exemption",
+      "exempt",
+      "exempted"
+    ],
+    "authentication": [
+      "authentication",
+      "two factor",
+      "2fa",
+      "afa",
+      "authenticated"
+    ],
+    "capitalise": [
+      "capitalise",
+      "capitalised",
+      "capitalize",
+      "capitalized",
+      "compounded"
+    ],
+    "upgrade": [
+      "upgrade",
+      "upgraded",
+      "upgradation",
+      "become standard",
+      "back to standard"
+    ],
+    "withdrawal": [
+      "withdrawal",
+      "withdraw"
+    ],
+    "balance": [
+      "balance",
+      "amount outstanding",
+      "outstanding",
+      "hold",
+      "holds",
+      "store",
+      "stored",
+      "load up to"
+    ],
+    "purchase": [
+      "buy",
+      "purchase",
+      "buying"
+    ],
+    "fee": [
+      "fee",
+      "processing fee"
+    ],
+    "cooling-off": [
+      "cooling off",
+      "look up",
+      "free look",
+      "back out",
+      "change my mind",
+      "exit"
+    ],
+    "foreclosure": [
+      "foreclosure",
+      "prepayment",
+      "prepay",
+      "preclosure"
+    ],
+    "npa": [
+      "npa",
+      "non performing",
+      "bad loan",
+      "go bad",
+      "turn bad"
+    ],
+    "guarantee": [
+      "dlg",
+      "fldg",
+      "default loss guarantee",
+      "guarantee"
+    ],
+    "invoke": [
+      "invoke"
+    ],
+    "unsolicited": [
+      "unsolicited"
+    ],
+    "bureau": [
+      "credit bureau",
+      "credit information",
+      "cibil",
+      "credit score"
+    ],
+    "billing": [
+      "billing cycle"
+    ],
+    "capital-adequacy": [
+      "capital adequacy",
+      "crar",
+      "risk weight"
+    ],
+    "recovery": [
+      "sarfaesi",
+      "auction",
+      "repossession",
+      "recovery agent"
+    ],
+    "contacts": [
+      "contact list",
+      "contact",
+      "phone book",
+      "phonebook",
+      "address book"
+    ],
+    "camera": [
+      "camera",
+      "microphone"
+    ],
+    "clause": [
+      "specific provision"
+    ],
+    "time-bound": [
+      "maximum overdue period",
+      "maximum period"
+    ],
+    "credit-limit": [
+      "credit limit",
+      "sanctioned limit"
+    ],
+    "out-of-order": [
+      "out of order"
+    ],
+    "reload": [
+      "reload",
+      "reloaded",
+      "reloadable",
+      "top up",
+      "topped up"
+    ],
+    "consent": [
+      "consent",
+      "permission"
+    ],
+    "grievance": [
+      "complaint",
+      "grievance",
+      "complain"
+    ]
+  },
+  "_filler": "Words that carry no meaning of their own in a question.",
+  "filler": [
+    "day",
+    "days",
+    "time",
+    "long",
+    "many",
+    "much",
+    "fast",
+    "soon",
+    "quickly",
+    "happen",
+    "happens",
+    "mean",
+    "means",
+    "meaning",
+    "become",
+    "becomes",
+    "treated",
+    "considered",
+    "get",
+    "gets",
+    "take",
+    "takes",
+    "taken",
+    "run",
+    "rule",
+    "rules",
+    "rbi",
+    "india",
+    "indian",
+    "allowed",
+    "allow",
+    "possible",
+    "permitted",
+    "permit",
+    "mandatory",
+    "compulsory",
+    "required",
+    "require",
+    "requires",
+    "requirement",
+    "need",
+    "needed",
+    "must",
+    "apply",
+    "applies",
+    "applied",
+    "applicable",
+    "amount",
+    "value",
+    "total",
+    "case",
+    "transaction",
+    "transactions",
+    "payment",
+    "loan",
+    "loans",
+    "account",
+    "accounts",
+    "bank",
+    "banks",
+    "lender",
+    "lenders",
+    "borrower",
+    "customer",
+    "person",
+    "one",
+    "charge",
+    "charges",
+    "charged",
+    "money",
+    "debited",
+    "dispensed",
+    "due",
+    "done",
+    "use",
+    "used",
+    "per",
+    "timeline",
+    "period",
+    "deadline",
+    "exactly",
+    "kind",
+    "type",
+    "form",
+    "delay",
+    "delays",
+    "late",
+    "send",
+    "sent",
+    "made",
+    "make",
+    "lakh",
+    "crore",
+    "rs",
+    "rupees",
+    "percent",
+    "cent",
+    "provide",
+    "provided",
+    "have",
+    "has",
+    "own",
+    "new",
+    "different",
+    "ask",
+    "asked",
+    "say",
+    "says",
+    "stop",
+    "does",
+    "cover",
+    "covered",
+    "part",
+    "put",
+    "held",
+    "keep",
+    "kept",
+    "change",
+    "changed",
+    "after",
+    "above",
+    "below",
+    "over",
+    "under",
+    "more",
+    "less",
+    "asset",
+    "assets",
+    "give",
+    "given",
+    "giving",
+    "keeps",
+    "deal",
+    "deals",
+    "each",
+    "every",
+    "both",
+    "week",
+    "weeks",
+    "month",
+    "months",
+    "year",
+    "years",
+    "hour",
+    "hours",
+    "three",
+    "two",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "took",
+    "taking",
+    "back",
+    "early",
+    "turn",
+    "turns",
+    "turned",
+    "turning",
+    "into",
+    "before",
+    "within",
+    "until",
+    "still",
+    "never",
+    "ever",
+    "always",
+    "please",
+    "tell",
+    "know",
+    "want",
+    "find",
+    "explain",
+    "describe",
+    "look",
+    "looking",
+    "someone",
+    "somebody",
+    "people",
+    "user",
+    "users",
+    "company",
+    "companies",
+    "firm",
+    "fintech",
+    "fintechs",
+    "app",
+    "apps",
+    "phone",
+    "my",
+    "your",
+    "our",
+    "their",
+    "his",
+    "its",
+    "them",
+    "missed",
+    "miss",
+    "missing",
+    "wait",
+    "waits",
+    "waiting",
+    "paid",
+    "pay",
+    "pays",
+    "paying",
+    "receive",
+    "received",
+    "receives",
+    "getting",
+    "got",
+    "come",
+    "comes",
+    "came",
+    "go",
+    "goes",
+    "going",
+    "start",
+    "starts",
+    "begin",
+    "work",
+    "works",
+    "working",
+    "really",
+    "actually",
+    "about",
+    "regarding",
+    "around",
+    "against",
+    "thing",
+    "things",
+    "something",
+    "anything",
+    "problem",
+    "situation",
+    "if",
+    "whether",
+    "else",
+    "other",
+    "another",
+    "same",
+    "way",
+    "ways",
+    "would",
+    "could",
+    "should",
+    "will",
+    "shall",
+    "might",
+    "once",
+    "again",
+    "any",
+    "some",
+    "no",
+    "not",
+    "without",
+    "with",
+    "current",
+    "currently",
+    "latest",
+    "today",
+    "now",
+    "borrow",
+    "borrowed",
+    "needs",
+    "offer",
+    "offers",
+    "offering",
+    "read",
+    "reads",
+    "see",
+    "access",
+    "gives",
+    "applying",
+    "set",
+    "sets",
+    "fixed",
+    "fix",
+    "enough",
+    "big",
+    "longer",
+    "quick",
+    "marked",
+    "mark",
+    "jeweller",
+    "classed",
+    "counted",
+    "worth"
   ]
 }

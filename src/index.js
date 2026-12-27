@@ -11,7 +11,7 @@ import { redactPII, encryptPII, loadKeyring } from "./lib/pii.js";
 import { sha256Hex } from "./lib/pii-helpers.js";
 import { normalize } from "./lib/text.js";
 import { visitorHash, resolveSubjects, checkApiRate, verifyTurnstile } from "./lib/identity.js";
-import { buildBus } from "./services/index.js";
+import { buildBus, sharedServices } from "./services/index.js";
 import { loadCatalogue, querySources } from "./services/sources.js";
 import { runAnswerWorkflow } from "./services/orchestrator.js";
 import { makeQuotaService, QuotaError } from "./services/quota.js";
@@ -44,6 +44,8 @@ const TRACE_ID = /^[0-9a-f]{32}$/;
 // limits and logging don't read it, so a visitor who sends it only leaves their own question out of the usage figures.
 const trafficOf = (request) => (request.headers.get("x-traffic") === "test" ? "test" : "visitor");
 const REASONS = new Set(["wrong", "incomplete", "outdated", "irrelevant", "unclear", "other"]);
+
+sharedServices(KB); // built while the Worker starts, so the first question doesn't pay for it
 
 export default {
   async fetch(request, env, ctx) {
@@ -256,7 +258,7 @@ async function ask(request, url, env, ctx, cfg, repo, trace, state, makeBus) {
   const role = resolveRole(request, env);
   const masked = redactPII(q);
   const cacheKey = cfg.answerCacheSeconds > 0 && role === "public" && !cfg.generationEnabled
-    ? new Request(`https://cache.lending-atlas.internal/answer/${KB.version}/${await sha256Hex(normalize(masked) + (context.length ? `|ctx|${normalize(context.at(-1).q)}` : ""))}`)
+    ? new Request(`https://cache.lending-atlas.internal/answer/${BUILD.version}/${KB.version}/${await sha256Hex(normalize(masked) + (context.length ? `|ctx|${normalize(context.at(-1).q)}` : ""))}`)
     : null;
   const cache = typeof caches !== "undefined" ? caches.default : null;
 

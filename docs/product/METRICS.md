@@ -22,7 +22,7 @@ Retrieval and answer quality are deliberately separate: a low recall@4 points at
 
 ## Dashboard figures
 
-Usage counts visitors only; our own tests are labelled and left out (2.0.0). Three figures show by default: questions asked, answered from sources and average answer time. The others can be added.
+Usage counts visitors only; our own tests are labelled and left out (2.0.0). Eight figures show by default: four from the release tests (exactly right, points on the question, refused when not covered, points found in their source) and four from visitors (questions, answered, average time, rated helpful). The others can be added.
 
 | KPI | Source | Good |
 |---|---|---|
@@ -37,7 +37,7 @@ Usage counts visitors only; our own tests are labelled and left out (2.0.0). Thr
 | Average confidence | reranker score | Stable |
 | Eval pass rate, recall@k, MRR, faithfulness, access leaks (offline) | Last build | 1.0 / ≥ 0.95 / ≥ 0.9 / 1.0 / 0 |
 
-Users can add their own charts (dataset, bar, line or table, title) and KPIs from these datasets, and export the dashboard to PDF.
+Users can add their own charts (dataset, bars, columns, ring, line or table, title) and KPIs from these datasets, and export the dashboard to PDF.
 
 ## Failure logging
 
@@ -50,5 +50,5 @@ Every refusal is stored with its reason (`not_in_kb`, `out_of_scope`, `low_confi
 | Extractive answers (default) | $0 | about 2 ms | Highest faithfulness; less fluent |
 | Generation on | about $0.025 per call, capped | 1–5 s | More fluent; checker keeps it grounded |
 | Edge cache | Saves everything on repeats | About 0 | Same answer |
-| Higher `MIN_COVERAGE` | n/a | n/a | Fewer wrong answers, more refusals |
+| Higher `ANSWER_KEEP` | n/a | n/a | Fewer points beside the main one |
 | More `RERANK_TOP_N` | More tokens if generating | Slight | More context, more noise |

@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 import { answerOf, expectAccessible, expectNoSideScroll, freshVisitor, loaded } from "./helpers.js";
 
 const SIZES = [[320, 640], [375, 812], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080], [844, 390], [720, 450]]; // the last two: a phone on its side, and 1440 px at 200% zoom
-const SCREENS = ["home", "sources", "how", "dashboard", "status", "about", "disclaimer", "privacy", "licence", "versions"];
+const SCREENS = ["home", "sources", "how", "dashboard", "status", "disclaimer", "privacy", "licence"];
 const base = answerOf(), none = { status: "no_answer", bullets: [], reason: "not_in_kb" };
 const related = [{ docId: "x", short: "IRAC and Provisioning Directions 2025", section: "Out of order status for overdraft and cash credit", url: "https://www.rbi.org.in/x" }];
 const usage = { enabled: true, state: "used", questionsUsed: 1, questionsLeft: 0, questionsPerSession: 1, nextSessionAt: "2027-01-02T10:00:00.000Z" };
@@ -94,8 +94,8 @@ test("phone: navigation is in view and touch targets are at least 44 px", async 
   await page.setViewportSize({ width: 320, height: 640 });
   for (const s of ["home", "sources", "how", "dashboard", "status"]) {
     await page.goto(`/#${s}`);
-    for (const name of ["Ask", "Sources", "How it works"]) await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name })).toBeInViewport({ ratio: 1 });
-    const small = await page.evaluate(() => [...document.querySelectorAll("button, summary, select, input, nav a, .doc a, .shelf a")].filter((n) => n.checkVisibility() && n.getBoundingClientRect().height < 43.5).map((n) => n.id || n.textContent.trim().slice(0, 30)));
+    for (const name of ["Ask", "Dashboard", "How it works"]) await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+    const small = await page.evaluate(() => [...document.querySelectorAll("button, summary, select, input, nav a, .doc a")].filter((n) => n.checkVisibility() && n.getBoundingClientRect().height < 43.5).map((n) => n.id || n.textContent.trim().slice(0, 30)));
     expect(small, s).toEqual([]);
   }
 });

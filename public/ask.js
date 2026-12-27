@@ -62,7 +62,7 @@ function draw() {
   $("#view-ask").classList.toggle("talking", talking);
   $("#ask-h").classList.toggle("sr", talking);
   $("#ask-h").textContent = talking && chat ? chat.title : "Ask the rulebook.";
-  for (const id of ["#ask-lede", "#tries", "#shelf"]) $(id).hidden = talking;
+  for (const id of ["#ask-lede", "#tries"]) $(id).hidden = talking;
   box.placeholder = talking ? NEXT : FIRST;
   // Redraw the thread only when the chat changed, so open sources and focus survive.
   const key = chat ? `${chat.id}:${chat.turns.length}` : "";
@@ -261,17 +261,6 @@ function setupTurnstile() {
   document.head.append(el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad", async: true, defer: true }));
 }
 
-// ---------- the shelf: the real library, newest first, with one withdrawn document leaning at the end ----------
-async function drawShelf() {
-  try {
-    const { total, docs } = await api("/api/sources");
-    const gone = docs.find((d) => d.status === "withdrawn"), standing = docs.filter((d) => d.status === "in-force").slice(0, gone ? 10 : 11);
-    const book = (d, i) => el("span", { class: d === gone ? "book gone" : `book b${(i * 7) % 4}`, text: d.short.replace(/ (Master )?Directions| circular/i, "") });
-    $("#books").replaceChildren(...[...standing, gone].filter(Boolean).map(book));
-    $("#shelf-text").replaceChildren(gone ? "The leaning one has been withdrawn. " : "", el("a", { href: "#sources", text: `See all ${plural(total, "source")}` }));
-  } catch { /* the link in the page still works */ }
-}
-
 /** Runs once, after /api/config. */
 export function setup() {
   box.maxLength = CFG.maxQueryChars;
@@ -284,7 +273,6 @@ export function setup() {
   }
   if (CFG.turnstileSiteKey) setupTurnstile();
   loadQuota();
-  drawShelf();
 }
 try { box.value ||= sessionStorage.getItem(DRAFT) || ""; } catch { /* storage blocked */ }
 hint();

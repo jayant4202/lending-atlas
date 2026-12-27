@@ -4,6 +4,33 @@ All notable changes to Lending Atlas. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-27
+
+Shows only the points that answer the question, and rebuilds the navigation, layout and dashboard. No data migration, secret or paid service.
+
+### Added
+- **Answer test** (`src/services/focus.js`): every sentence is checked against the question for the case, the amount and what is being asked. The maker uses it to choose, and the checker runs it again before anything is shown.
+- **Exact-answer release gate:** 136 new test questions (`eval/precision.json`). The build fails below 95% exactly right, below 95% of points on the question, or if any uncovered question is answered.
+- **Dashboard:** eight key figures and up to twelve charts (stacked days, rings, columns, bars and lines), each category in its own colour with its name and value beside it. Release-test and library figures show even before there are visitors, and are labelled as such.
+- Config `ANSWER_KEEP`, and build settings `EVAL_MIN_EXACT` and `EVAL_MIN_PRECISION`.
+
+### Changed
+- **Dashboard is in the main menu; Sources moved to the footer.**
+- **The footer shows the version number only.**
+- The Ask screen is centred at every size, and the footer is one compact row.
+- Generated claims (still off) must be supported by one source sentence, not a mix of several, and may not add or drop a "not".
+- The answer index is built while the Worker starts, not during the first question.
+- Cached answers are also keyed by release, so a new release never shows an answer made by the old one.
+
+### Fixed
+- Answers listed neighbouring cases and other amount bands beside the right one. On the same 136 questions, 2.0.0 was exactly right on 24 and this release on 134.
+- Uncovered questions that shared a word with a source were answered: 28 of 38 in 2.0.0, none now (ISSUES #20).
+- After pressing Enter on a wide screen, the cursor jumped from the question box to the source panel.
+
+### Removed
+- The bookshelf on the Ask screen, the About page and the Version history page. Their old links open Ask.
+- Config `MIN_COVERAGE`, replaced by the answer test.
+
 ## [2.0.0] - 2026-12-26
 
 A redesign built around asking a question and checking the answer, plus three accuracy fixes. One additive migration (`0003_traffic.sql`). Retrieval, the maker and checker, the knowledge base, the evaluation cases and the usage limits are unchanged.

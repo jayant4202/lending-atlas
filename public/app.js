@@ -3,15 +3,14 @@
 import { $, $$, CFG, api, el, plural } from "./ui.js";
 import * as ask from "./ask.js";
 
-const TITLE = { ask: "", sources: "Sources", how: "How it works", dashboard: "Dashboard", status: "Status", about: "About", disclaimer: "Disclaimer", privacy: "Privacy", licence: "Licence", versions: "Version history" };
-const ALIAS = { "": "ask", home: "ask", guide: "how" }; // addresses from earlier versions
+const TITLE = { ask: "", sources: "Sources", how: "How it works", dashboard: "Dashboard", status: "Status", disclaimer: "Disclaimer", privacy: "Privacy", licence: "Licence" };
+const ALIAS = { "": "ask", home: "ask", guide: "how" }; // addresses from earlier versions; one that no longer exists opens Ask
 // A Map, so a name from the address can only reach these functions.
 const ENTER = new Map([
   ["ask", (from) => ask.show(from === "home")],
   ["sources", () => import("./sources.js").then((m) => m.show())],
   ["dashboard", () => import("./dashboard.js").then((m) => m.show())],
   ["status", () => import("./status.js").then((m) => m.show())],
-  ["versions", corpusNote],
 ]);
 // Chrome on Android can shrink the page above the keyboard, which keeps the question box in view. Other browsers do
 // their own thing and Safari logs an error for the setting, so only browsers that know it are given it.
@@ -50,18 +49,12 @@ addEventListener("scroll", () => {
 }, { passive: true });
 addEventListener("hashchange", route);
 
-// The 1.2.0 entry in the version history describes a larger library. The note under it stays until health says it is live.
-async function corpusNote() {
-  const h = await fetch("/api/health", { headers: { accept: "application/json" } }).then((r) => r.json()).catch(() => null);
-  $("#library-note").hidden = h?.services?.find((s) => s.id === "corpus")?.status === "operational";
-}
-
 route();
 try {
   Object.assign(CFG, await api("/api/config"));
   $("#app-name").textContent = CFG.appName;
   if (CFG.links?.repo) $("#repo-link").href = CFG.links.repo;
-  if (CFG.version) $("#version-current").textContent = `You're using version ${CFG.version}. The latest release is listed first.`;
+  if (CFG.version) $("#version").textContent = `Version ${CFG.version}`;
   const u = CFG.usage;
   if (u?.enabled) $("#limits").textContent = `To keep this free for everyone, each visitor can ask ${u.questionsPerSession * u.sessionsPerWindow === 1 ? "one question" : plural(u.questionsPerSession * u.sessionsPerWindow, "question")} every ${u.windowDays} days. Everything else is always open.`;
   if (CFG.environment !== "production") $(".foot .wrap").append(el("p", { class: "env", text: `Test environment: ${CFG.environment}` }));

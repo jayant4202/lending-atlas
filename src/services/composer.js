@@ -1,55 +1,37 @@
-// Maker agent (extractive composer). Builds the answer ONLY from sentences that exist in the
-// retrieved chunks: it selects and orders them, it never writes new text. That makes the
-// default mode hallucination-free by construction and costs zero model tokens. The checker still
-// verifies every bullet, so a bug here cannot leak unsupported text.
+// Maker agent (extractive composer). Builds the answer ONLY from sentences that exist in the retrieved
+// chunks: it selects and orders them, it never writes new text, and it costs no model tokens. A sentence is
+// chosen only if it answers the question asked (services/focus.js), so a true sentence about a neighbouring
+// case is left out. If none qualifies the draft is empty and the workflow says "not covered".
 //
-// Output per sub-question: bullets [{ text, chunkIdx, lineIdx, evidence }] in source order.
+// Output per sub-question: bullets [{ text, chunkIdx, lineIdx, evidence, score }], the most direct source first.
 
-import { tokenize } from "../lib/text.js";
+import { makeFocus } from "./focus.js";
 
 export function makeComposerService(kb) {
-  const lineTokens = new Map();
-  const toks = (idx, li) => {
-    const key = idx * 100 + li;
-    let s = lineTokens.get(key);
-    if (!s) { s = new Set(tokenize(kb.chunks[idx].lines[li])); lineTokens.set(key, s); }
-    return s;
-  };
-  const covered = (g, set) => set.has(g.t) || g.alts.some((alt) => alt.length && alt.every((x) => set.has(x)));
-
+  const focus = makeFocus(kb.ontology), docById = new Map(kb.docs.map((d) => [d.id, d]));
   return {
-    /**
-     * @param {{ sub, ranked, maxBullets, exclude?: Set<string> }} p  exclude: "idx:line" keys the checker rejected
-     */
-    compose({ sub, ranked, maxBullets, exclude = new Set() }) {
-      const groups = sub.groups;
-      const denom = Math.max(1, groups.filter((g) => !g.numeric).length);
-      const lines = [];
+    /** @param {{ sub, ranked, maxBullets, keep?: number, exclude?: Set<string> }} p  keep: how close to the best a sentence must score; exclude: "idx:line" keys the checker rejected */
+    compose({ sub, ranked, maxBullets, keep: closeness = 0.8, exclude = new Set() }) {
+      const asked = sub.asked || focus.question(sub.text, { groups: sub.groups });
+      let fits = [];
       ranked.forEach((r, rank) => {
-        const c = kb.chunks[r.idx];
-        const entityOk = Boolean(sub.entity && c.entities?.includes(sub.entity));
+        const c = kb.chunks[r.idx], doc = docById.get(c.docId);
         c.lines.forEach((text, li) => {
           if (exclude.has(`${r.idx}:${li}`)) return;
-          const base = toks(r.idx, li);
-          const set = entityOk ? new Set([...base, ...groups.filter((g) => g.entityTerm).map((g) => g.t)]) : base;
-          const hits = groups.filter((g) => !g.numeric && covered(g, set)).length;
-          const numHit = groups.some((g) => g.numeric && set.has(g.t)) ? 0.15 : 0;
-          const focusN = groups.filter((g) => g.focus).length;
-          const focusHit = focusN ? (groups.filter((g) => g.focus && (set.has(g.t) || g.alts.some((alt) => alt.length && alt.every((x) => set.has(x))))).length / focusN) * 0.3 : 0;
-          // Relevance of the line, discounted by the chunk's rank and helped by the chunk's own score.
-          const score = (hits / denom + numHit + focusHit) * (1 - rank * 0.12) + r.score * 0.35;
-          lines.push({ idx: r.idx, li, text, hits, score, rank, evidence: c.evidence });
+          const j = focus.judge(asked, { line: text, heading: c.heading, doc });
+          if (j.ok) fits.push({ j, text, chunkIdx: r.idx, lineIdx: li, evidence: c.evidence, score: Number(j.score.toFixed(3)), rank });
         });
       });
-      if (!lines.length) return { bullets: [] };
-      const best = Math.max(...lines.map((l) => l.score));
-      // Keep lines close to the best one; always keep the best line of the top chunk.
-      let keep = lines.filter((l) => (l.hits > 0 && l.score >= best * 0.62) || (l.rank === 0 && l.hits > 0 && l.score >= best * 0.5));
-      keep.sort((a, b) => b.score - a.score);
-      keep = keep.slice(0, maxBullets);
-      // Present in reading order: by chunk rank, then by position in the source section.
-      keep.sort((a, b) => a.rank - b.rank || a.li - b.li);
-      return { bullets: keep.map((l) => ({ text: l.text, chunkIdx: l.idx, lineIdx: l.li, evidence: l.evidence, score: Number(l.score.toFixed(3)) })) };
+      if (!fits.length) return { bullets: [] };
+      // Where some sentences answer more directly than others, only those are kept.
+      const direct = fits.some((f) => f.j.named);
+      for (const k of direct ? ["band", "named", "main"] : ["band", "kin", "rest", "main"]) if (fits.some((f) => f.j[k])) fits = fits.filter((f) => f.j[k]);
+      const best = Math.max(...fits.map((f) => f.score));
+      const keep = fits.filter((f) => f.score >= best * closeness).sort((a, b) => b.score - a.score || a.rank - b.rank || a.lineIdx - b.lineIdx).slice(0, maxBullets);
+      const first = new Map(); // passages in order of their best sentence, sentences in the source's own order
+      for (const f of keep) if (!first.has(f.chunkIdx)) first.set(f.chunkIdx, first.size);
+      keep.sort((a, b) => first.get(a.chunkIdx) - first.get(b.chunkIdx) || a.lineIdx - b.lineIdx);
+      return { bullets: keep.map(({ rank, j, ...b }) => b) };
     },
   };
 }

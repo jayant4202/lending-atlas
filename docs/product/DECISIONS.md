@@ -77,10 +77,21 @@ Architecture decision records, short form. Each says what was decided, why, what
 **Decision.** Counts and names come from `/api/sources` and `/api/health`, not from fixed text.
 **Why.** The full-text library was described before it was loaded. The text now changes by itself when it is.
 
-## D16. A still bookshelf as the visual anchor (2.0.0)
+## D16. A still bookshelf as the visual anchor (2.0.0, superseded by D19)
 **Decision.** The shelf is drawn from the live source list, and a withdrawn document leans. No moving background, one colour per chart, colour only for meaning.
 **Why.** It belongs to the subject, carries real information and doesn't compete with the question box. It shares the portfolio's type, spacing and theme menu, but not its cricket ground. Supersedes the animated backgrounds of 1.1 and 1.2.
 
 ## D17. Screens load their own code (2.0.0)
 **Decision.** Plain JavaScript modules, with Sources, Dashboard and Status imported when first opened.
 **Why.** Keeps D9 (no framework) and sends less code to someone who only asks a question. No build step or dependency was added.
+
+## D18. A sentence must answer the question, not just match it (2.1.0, 2026-12-27)
+**Decision.** Rules compare case, amount and subject for every sentence, before and after drafting. If none pass, the question is refused.
+**Why.** Three of four points shown in 2.0.0 were beside the question. A wrong point costs more trust than a refusal.
+**Alternatives.** A language model as judge (paid, and generation is off) and a higher score threshold (removed right answers along with wrong ones).
+**Trade-off.** Unusual wording can be refused. The vocabulary needs upkeep, measured with fresh questions each release.
+
+## D19. Dashboard in the menu, version number only in the footer (2.1.0)
+**Decision.** Menu: Ask, Dashboard, How it works. Footer: Sources, legal pages, Status and the version number. No About page, no Version history page, no shelf.
+**Why.** The owner's review. The dashboard is a core feature, and the owner's other sites show only a version number. Release notes stay in the repository.
+**Trade-off.** Sources is one step further away; every answer still opens its source directly.

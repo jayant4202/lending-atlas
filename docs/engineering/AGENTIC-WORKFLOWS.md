@@ -20,16 +20,15 @@ Reranker ─► concept coverage, fused score, heading, exact phrase and product
   ▼
 No-guess gate ─► no candidate                      → no_answer "not_in_kb"
               ─► no domain terms and coverage < .75 → no_answer "out_of_scope"
-              ─► coverage < MIN_COVERAGE (0.5)      → no_answer "not_in_kb"
               ─► score < MIN_CONFIDENCE (0.35)      → no_answer "low_confidence"
-  ▼  usable = chunks close to the best one
+  ▼  answer test per sentence (focus.js): none pass → no_answer "not_in_kb"
 Maker ─► generator (if enabled, under cap) ── fails ─► composer + notice
       └► composer: verbatim source sentences, one citation each
   ▼
 Checker (verifier) per bullet:
    citation in the retrieved set? role may read it? text verbatim (extractive) or
    supported ≥ MIN_CLAIM_SUPPORT with every number present in the source (generative)?
-   evidence label carried? relevant to the sub-question?
+   evidence label carried? passes the answer test again?
   ▼ verdict
 approve ─► presenter      revise ─► composer redraft excluding rejected lines ─► checker (≤ 1 loop)
                           reject ─► no_answer "low_confidence"
@@ -47,7 +46,7 @@ Presenter ─► sections, numbered citations, overall evidence (weakest cited),
 | Retriever, Reranker | Search | Swappable (Vectorize, cross-encoder) without touching the answer logic |
 | No-guess gate | Rules | The single place the "say so instead of guessing" threshold lives; tuned by config and measured by the eval |
 | Maker | Extractive or LLM | Can be swapped or run in parallel without changing the checker |
-| Checker | Rules | Independent of the maker: it re-reads the source, so a persuasive draft can't pass on style |
+| Checker | Rules | It re-reads the source, so a persuasive draft can't pass on style. For relevance it reruns the same answer test as the maker, so a gap in that test's vocabulary affects both; the exact-answer gate is the independent check |
 
 ## The optional LLM maker
 
@@ -62,7 +61,7 @@ The checker then treats generated bullets more strictly than extractive ones: cl
 
 ## Token minimisation
 
-Extractive mode uses zero model tokens. With generation on: only reranked, usable passages are sent (not the top-k), capped by characters; one call per sub-question; revisions use the free extractive maker; public answers are edge-cached by KB version.
+Extractive mode uses zero model tokens. With generation on: only reranked passages are sent (not the top-k), capped by characters; one call per sub-question; revisions use the free extractive maker; public answers are edge-cached by KB version.
 
 ## Health canary
 

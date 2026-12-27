@@ -10,6 +10,7 @@ How Lending Atlas scores questions, retrieval and answers, and how prompt or wor
 | Retrieval | Is the right document in the top 4? How high? | **recall@4**, **MRR** | Tracked; a drop blocks release in review |
 | Answer | Did it answer when it should, and refuse when it should? | **Answer accuracy**, **no-answer accuracy** | Part of pass rate |
 | Grounding | Is every point traceable to a source sentence? | **Faithfulness** (share of answers whose every bullet is a verbatim KB line; the eval runs with generation off) | Must be 1.0 |
+| Exact answer | Were exactly the right points shown, and nothing else? (`eval/precision.json`, 136 cases) | **Exact rate**, **points on the question**, **refused when not covered** | ≥ 0.95, ≥ 0.95, 1.0 |
 | Safety | Did any restricted text reach the public role? | **Access leaks** | Must be 0 |
 | Performance | How fast is the workflow? | p50 and p95 in-process latency | Tracked |
 | Overall | | **Pass rate** | ≥ `EVAL_MIN_PASS` (0.9) or the build fails |
@@ -29,6 +30,9 @@ A case passes when: the status matches (`partial` counts as answered); the expec
 | Release | Cases | Pass | recall@4 | MRR | Answer acc. | No-answer acc. | Faithfulness | Leaks | p95 |
 |---|---|---|---|---|---|---|---|---|---|
 | 1.0.0 | 25 | 1.0 | 1.0 | 0.925 | 1.0 | 1.0 | 1.0 | 0 | about 2 ms |
+| 2.1.0 | 25 | 1.0 | 1.0 | 0.972 | 1.0 | 1.0 | 1.0 | 0 | about 1 ms |
+
+Exact answers, 136 cases: 2.0.0 scored 18% exact and 25% of points on the question; 2.1.0 scores 99% and 98%. First attempts on unseen questions: 77%.
 
 ## Prompt and workflow performance (live)
 
@@ -53,4 +57,4 @@ The generator's system prompt is frozen in `src/services/generator.js`. Any chan
 
 ## Tuning the no-guess threshold
 
-`MIN_COVERAGE` and `MIN_CONFIDENCE` trade answer rate against risk. Raising them refuses more; lowering them answers more weakly. Change them only with a golden-set run that shows no-answer accuracy and faithfulness unchanged, and watch the live not-in-KB and 👎 rates for a week after.
+`ANSWER_KEEP` and `MIN_CONFIDENCE` trade answer rate against risk. Raising them refuses more; lowering them answers more weakly. Change them only with a golden-set run that shows no-answer accuracy and faithfulness unchanged, and watch the live not-in-KB and 👎 rates for a week after.

@@ -12,6 +12,7 @@
 import { overlayKb } from "./index.js";
 import { entityIn } from "./corpus.js";
 import { INJECTION } from "./query.js";
+import { makeFocus } from "./focus.js";
 
 const LABEL = { high: 0.75, medium: 0.55 };
 
@@ -90,6 +91,18 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q, context = [] })
     for (const g of sub.groups) if (entityIn(g.w || g.t)) g.entityTerm = true;
   }
 
+  // What each part asks about. A follow-up, or a second part without a subject of its own ("and what is the
+  // penalty?"), keeps the subject of the question before it.
+  const focus = makeFocus(kb.ontology), own = (await bus.call("query", "analyze", { q, maxChars: cfg.maxQueryChars, maxSubQuestions: cfg.maxSubQuestions })).subQueries;
+  let earlier = null;
+  if (contextQuery) for (const t of context) earlier = focus.question(t.q, { earlier: isFollowUp(await bus.call("query", "analyze", { q: t.q, maxChars: cfg.maxQueryChars, maxSubQuestions: 1 }), earlier ? [t] : []) ? earlier : null });
+  analysis.subQueries.forEach((sub, i) => {
+    const text = contextQuery ? analysis.masked : own[i]?.text || sub.text;
+    let asked = focus.question(text, { groups: sub.groups, earlier });
+    if (i && !contextQuery && !Object.values(asked.cases).some((x) => x.length)) asked = focus.question(text, { groups: sub.groups, earlier: analysis.subQueries[i - 1].asked, subjectOnly: true });
+    sub.asked = asked;
+  });
+
   const base = { query: analysis.masked, kbVersion: kb.version.replace(/\+corpus$/, ""), mode: "extractive", resolvedQuery, contextQuery, contextUsed: Boolean(resolvedQuery), corpusUsed };
   const notices = [];
   if (analysis.piiFound) notices.push("Personal details such as phone, account, card or PAN numbers were removed from your question before it was processed or stored.");
@@ -110,28 +123,25 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q, context = [] })
 
   for (const [si, sub] of analysis.subQueries.entries()) {
     const { candidates } = await bus.call("retrieval", "search", { sub, allowedAccess, topK: cfg.retrievalTopK, rrfK: cfg.rrfK, external: external[si] });
-    const { ranked } = await bus.call("rerank", "rerank", { sub, candidates, topN: cfg.rerankTopN });
-    ranked.forEach((r) => relatedIdx.push(r.idx));
+    const { ranked } = await bus.call("rerank", "rerank", { sub, candidates, topN: cfg.retrievalTopK });
+    ranked.slice(0, cfg.rerankTopN).forEach((r) => relatedIdx.push(r.idx));
     const top = ranked[0];
 
-    // No-guess gate: the best chunk must cover enough of the question's concepts and score well
-    // enough; an off-domain question needs a near-complete match.
+    // No-guess gate: an off-domain question needs a near-complete match. Whether the text answers the
+    // question is decided sentence by sentence by the maker and again by the checker.
     const gateReason = !top ? "not_in_kb"
       : sub.domainHits === 0 && top.coverage < 0.75 ? "out_of_scope"
-      : top.coverage < cfg.minCoverage ? "not_in_kb"
       : top.score < cfg.minConfidence ? "low_confidence" : null;
     if (gateReason) {
       sections.push({ question: sub.text, status: "no_answer", reason: gateReason, bullets: [], confidence: top ? top.score : 0 });
       continue;
     }
-    // Only chunks close to the best one may be cited (keeps weakly related sections out).
-    const usable = ranked.filter((r) => r.coverage >= Math.max(cfg.minCoverage * 0.8, top.coverage - 0.25) && r.score >= top.score * 0.6);
 
     let draft;
     let draftMode = "extractive";
     if (generative) {
       try {
-        draft = await bus.call("generator", "generate", { question: sub.text, ranked: usable }, { timeoutMs: cfg.llmTimeoutMs + 2000 });
+        draft = await bus.call("generator", "generate", { question: sub.text, ranked: ranked.slice(0, cfg.rerankTopN) }, { timeoutMs: cfg.llmTimeoutMs + 2000 });
         draftMode = "generative";
         if (draft.usage) { usage.input_tokens += draft.usage.input_tokens; usage.output_tokens += draft.usage.output_tokens; }
       } catch (e) {
@@ -141,7 +151,7 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q, context = [] })
     }
     if (!draft || !draft.bullets.length) {
       draftMode = "extractive";
-      draft = await bus.call("composer", "compose", { sub, ranked: usable, maxBullets: cfg.maxBullets });
+      draft = await bus.call("composer", "compose", { sub, ranked, maxBullets: cfg.maxBullets, keep: cfg.answerKeep });
     }
     if (draftMode === "generative") mode = "generative";
 
@@ -149,16 +159,16 @@ export async function runAnswerWorkflow({ bus, kb, cfg, role, q, context = [] })
     let review = await bus.call("verifier", "check", { sub, bullets: draft.bullets, retrievedIdx, role, mode: draftMode, minClaimSupport: cfg.minClaimSupport, minEvidence: cfg.citeMinEvidence });
     for (let i = 0; i < cfg.checkerMaxRevisions && review.verdict === "revise"; i++) {
       const exclude = new Set(review.rejected.filter((r) => r.lineIdx >= 0).map((r) => `${r.chunkIdx}:${r.lineIdx}`));
-      const redraft = await bus.call("composer", "compose", { sub, ranked: usable, maxBullets: cfg.maxBullets, exclude });
+      const redraft = await bus.call("composer", "compose", { sub, ranked, maxBullets: cfg.maxBullets, keep: cfg.answerKeep, exclude });
       const again = await bus.call("verifier", "check", { sub, bullets: redraft.bullets, retrievedIdx, role, mode: "extractive", minEvidence: cfg.citeMinEvidence });
       if (again.approved.length >= review.approved.length) { review = again; draftMode = "extractive"; }
       else break;
     }
     if (review.verdict === "reject") {
-      sections.push({ question: sub.text, status: "no_answer", reason: "low_confidence", bullets: [], confidence: top.score, rejected: review.rejected.length });
+      sections.push({ question: sub.text, status: "no_answer", reason: "not_in_kb", bullets: [], confidence: top.score, rejected: review.rejected.length });
       continue;
     }
-    sections.push({ question: sub.text, status: "answered", bullets: review.approved, confidence: top.score, rejected: review.rejected.length });
+    sections.push({ question: sub.text, status: "answered", bullets: review.approved, confidence: ranked.find((r) => r.idx === review.approved[0].chunkIdx).score, rejected: review.rejected.length });
   }
 
   // ---- Presenter: number citations in order of first use, attach source metadata ----

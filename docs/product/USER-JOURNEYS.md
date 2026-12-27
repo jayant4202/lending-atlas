@@ -36,7 +36,7 @@ User asks something the KB doesn't cover ("What is the repo rate today?"). The s
 
 ## Journey 4: explore the dashboard
 
-User opens Dashboard from the footer, picks a range, and reads three figures about visitors' questions (asked, answered from sources, average time) and the charts below. They can add a chart or figure and export to PDF. Custom items persist in the browser. **Success:** a PM can take a one-page quality report into a review.
+User opens Dashboard from the menu, picks a range, and reads the key figures (answer quality from the release tests, then visitors' questions) and the charts below. They can add a chart or figure and export to PDF. Custom items persist in the browser. **Success:** a PM can take a one-page quality report into a review.
 
 ## Journey 5: browse sources and check status
 

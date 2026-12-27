@@ -4,8 +4,8 @@
 // The same file runs before release against a local Worker (npm run test:live:local).
 import { test, expect } from "@playwright/test";
 
-const SCREENS = ["sources", "how", "ask"];
-const FOOTER_PAGES = [["Dashboard", "view-dashboard"], ["Status", "view-status"], ["About", "view-about"], ["Disclaimer", "view-disclaimer"], ["Privacy", "view-privacy"], ["Licence", "view-licence"], ["Version history", "view-versions"]];
+const SCREENS = ["dashboard", "how", "ask"];
+const FOOTER_PAGES = [["Sources", "view-sources"], ["Status", "view-status"], ["Disclaimer", "view-disclaimer"], ["Privacy", "view-privacy"], ["Licence", "view-licence"]];
 // Answering costs a visitor their weekly question; a limit or capacity notice is a correct response too.
 const LIMIT_CODES = ["weekly_limit", "daily_capacity"];
 

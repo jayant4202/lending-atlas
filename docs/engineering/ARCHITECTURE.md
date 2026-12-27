@@ -41,6 +41,7 @@ Lending Atlas is one Cloudflare Worker that serves a static UI and a JSON API. I
 | Policy | `src/services/policy.js` | Role → readable access levels; server-side only |
 | Retriever | `src/services/retrieval.js` | BM25 and hashed-vector search over allowed chunks, reciprocal rank fusion |
 | Reranker | `src/services/rerank.js` | Concept coverage, fused retrieval score, heading match, exact phrase match, product match |
+| Answer test | `src/services/focus.js` | Decides whether a sentence answers the question: case, amount, subject. Used by maker and checker |
 | Composer (maker) | `src/services/composer.js` | Extractive draft: verbatim source sentences, numbered citations |
 | Generator (maker) | `src/services/generator.js` | Optional LLM draft with structured output (off) |
 | Verifier (checker) | `src/services/verifier.js` | Citation retrieved, RBAC, grounding, evidence label, relevance; verdict approve, revise or reject |
@@ -61,7 +62,7 @@ Plain JavaScript modules, no framework or build step. The browser loads the firs
 | `theme.js` | Theme before first paint, and the picker |
 | `app.js` | Start-up, screens, history, old links |
 | `ui.js` | Shared helpers: DOM building with text only, API calls with a timeout, dates, icons, error cards |
-| `ask.js` | Question box, chats, follow-ups, limit, voice, shelf |
+| `ask.js` | Question box, chats, follow-ups, limit, voice |
 | `answer.js` | Answers, citations, sources, ratings |
 | `sources.js`, `dashboard.js` with `charts.js`, `status.js` | One screen each |
 

@@ -50,7 +50,7 @@ export function loadConfig(env = {}) {
     retrievalTopK: int(env.RETRIEVAL_TOP_K, 12, 3, 50),
     rerankTopN: int(env.RERANK_TOP_N, 4, 1, 10),
     rrfK: int(env.RRF_K, 60, 1, 200),
-    minCoverage: num(env.MIN_COVERAGE, 0.5, 0.1, 1),
+    answerKeep: num(env.ANSWER_KEEP, 0.8, 0.5, 1), // how close to the best point another must score to be shown beside it
     minConfidence: num(env.MIN_CONFIDENCE, 0.35, 0, 1),
     maxBullets: int(env.MAX_BULLETS, 6, 1, 12),
     checkerMaxRevisions: int(env.CHECKER_MAX_REVISIONS, 1, 0, 3),

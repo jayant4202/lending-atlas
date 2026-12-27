@@ -6,7 +6,7 @@ Lending Atlas answers questions from product managers, engineers, business and d
 
 - **Live demo:** https://lending-atlas.apps.jayantgoswami.com (one free question per visitor per week)
 - **Case study:** https://jayantgoswami.com/case-studies/lending-atlas
-- **Status:** v2.0.0, prototype. Live AI generation is built but **off**. Answers are assembled from sentences in the sources, so they cost nothing and add no claims of their own.
+- **Status:** v2.1.0, prototype. Live AI generation is built but **off**. Answers are assembled from sentences in the sources, so they cost nothing and add no claims of their own.
 
 ## What it does
 
@@ -16,12 +16,13 @@ Lending Atlas answers questions from product managers, engineers, business and d
 | Follow-ups and chats | The question box stays under the answer, so the next question continues the same chat ("what about NBFCs?"). Chats are kept in your browser and can be renamed, deleted or reopened. Follow-ups steer retrieval only, so they never add claims |
 | Grounded, structured answers | Bulleted points per sub-question, each with a numbered citation and a source-match label; only verified sources are cited |
 | Checking a source | Each point has a button that opens the exact source text beside it, with the cited sentence highlighted, its status and dates, and a link to the publisher. Works by tap, mouse and keyboard |
+| Only the answer | Each sentence is tested against the question, so other cases and amounts are left out |
 | No-guess boundaries | Out-of-scope, low-confidence, advice-seeking and injection attempts get a clear "won't guess" answer with the nearest sources |
 | Sources | Search first, filters behind a button, both kept in the address |
 | How it works | How to use it, then each step from question to answer |
-| Dashboard | Visitors' questions only (our own tests are left out), answer rate and time, release tests, source coverage. Add your own charts and figures; export to PDF |
+| Dashboard | Key figures and charts: answer quality from the release tests, visitors' questions (our own tests are left out), and source coverage. Add your own charts and figures; export to PDF |
 | Status | Every service in plain words, including a test question through the full maker–checker workflow |
-| Footer pages | About, Disclaimer, Privacy, Licence and Version history, each in the same tab |
+| Footer pages | Sources, Status, Disclaimer, Privacy, Licence, and the version number |
 | Theme | Dark (default), Light or System from a menu |
 
 ## Architecture in one picture
@@ -48,7 +49,7 @@ Details: [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) an
 
 The golden set (25 questions, including 5 that must be refused) runs on every build, and the build fails if quality drops:
 
-| Metric | v2.0.0 |
+| Metric | v2.1.0 |
 |---|---|
 | Retrieval recall@4 | 100% |
 | Retrieval MRR | 0.972 |
@@ -56,6 +57,8 @@ The golden set (25 questions, including 5 that must be refused) runs on every bu
 | No-answer accuracy | 100% |
 | Faithfulness (every point traceable to a source sentence) | 100% |
 | Restricted-document leaks | 0 |
+| Exactly the right points, 136 further questions | 99% (77% at first attempt on unseen ones) |
+| Uncovered questions refused, of 38 | 100% |
 | Answer latency in-process (p95) | about 2 ms |
 
 How prompts and answers are scored: [docs/product/PROMPT-EVALUATION.md](docs/product/PROMPT-EVALUATION.md).

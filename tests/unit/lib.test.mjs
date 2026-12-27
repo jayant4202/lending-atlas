@@ -124,9 +124,9 @@ test("config: safe defaults, clamping and no secrets in public config", () => {
   assert.equal(d.generationEnabled, false, "live generation is off by default");
   assert.equal(d.sessionsPerWindow, 1);
   assert.equal(d.quotaWindowDays, 7);
-  const c = loadConfig({ QUESTIONS_PER_SESSION: "999999", MIN_COVERAGE: "-3", MAX_QUERY_CHARS: "abc", REPO_URL: "javascript:alert(1)" });
+  const c = loadConfig({ QUESTIONS_PER_SESSION: "999999", ANSWER_KEEP: "-3", MAX_QUERY_CHARS: "abc", REPO_URL: "javascript:alert(1)" });
   assert.equal(c.questionsPerSession, 1000);
-  assert.equal(c.minCoverage, 0.1);
+  assert.equal(c.answerKeep, 0.5);
   assert.equal(c.maxQueryChars, 400);
   assert.match(c.repoUrl, /^https:\/\/github\.com/);
   const pub = JSON.stringify(publicConfig(loadConfig({ ANTHROPIC_API_KEY: "sk-secret", VISITOR_HASH_KEY: "vk", GENERATION_ENABLED: "true" }), null));

@@ -6,7 +6,7 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 
 | # | Severity | Issue | Impact | Workaround / plan |
 |---|---|---|---|---|
-| 1 | S3 | "What happens if I pay my EMI late?" is answered with low confidence from the credit-products playbook instead of the penal-charges circular | Visitor gets a weaker answer than the KB supports | Add "late payment", "EMI delay" synonyms to the ontology and a golden case (v1.1) |
+| 1 | S3 | "What happens if I pay my EMI late?" is refused as not covered, although the penal-charges circular has relevant rules | Visitor gets no answer where the sources could help | Add "late payment" and "EMI delay" to the vocabulary, with test cases (ROADMAP Next) |
 | 2 | L | Visitors sharing an IP (office, carrier NAT) share one weekly pass | A colleague may find the pass already used | Documented in DECISIONS D6; consider raising the IP subject's limit (v1.1) |
 | 4 | L | Live generation has only been tested with a mocked model client | Launch risk if enabled without a live run | Run the enablement checklist in SETUP.md and record results in TESTING.md |
 | 5 | L | Voice input depends on the browser's speech recognition (not in Firefox; Chrome sends audio to Google) | No mic button in Firefox | Stated on the Status page and in PRIVACY |
@@ -23,9 +23,19 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 18 | L | Health and Status read the corpus catalogue's passage count (about 1,800 rows read per health call) and show per-document passages (29,855), not distinct (21,115) | Cosmetic; 1,800 rows per call is far inside 5 million a day | Cache the figure per isolate (v1.3) |
 | 10 | L | Firefox's Playwright browser crashes ("Page crashed") in an axe scan if a locator was polling an element while the page replaced it, or after `getByLabel` on the question box. The same steps in Playwright's Firefox outside the test runner never crashed (36 runs) | Test-only | Tests use `#q`, and `answered()` in `tests/e2e/helpers.js` waits inside the page. Re-check when Playwright's Firefox is updated |
 | 19 | S3 | Production allows one question per visitor per week, so nobody can send a follow-up | The main addition in 2.0.0 is visible but unusable | Owner decision: set `QUESTIONS_PER_SESSION` to 3 in `wrangler.jsonc` (ROADMAP Now) |
-| 20 | S3 | An off-topic question that shares a word with a source can get an answer. "What is the capital of France" returns a gold loan sentence | Irrelevant answer; it is labelled "Weak match" | Raise the bar in the no-guess gate, with new evaluation cases (ROADMAP Next) |
 | 21 | S3 | "What is the SARFAESI auction notice period?" is called outside lending, and its closest sources are about cards | Wrong reason given; no wrong rule is stated | Add recovery law to the planner's scope words (ROADMAP Next) |
-| 22 | L | When a rule has several cases, the answer lists them and doesn't pick the one that fits the amount asked about | The visitor chooses | The page says "Find the one that fits your case" and puts none first |
+| 24 | L | Two of the 136 exact-answer questions show a point too many or too few: a jeweller pledging gold bars, and the form of guarantee from a lending service provider | One point beside the question | Kept as failing cases in `eval/precision.json` |
+| 25 | S3 | On questions it wasn't tuned for, the answer test was exactly right about 77% of the time at first attempt (72 of 93) | A new wording can be refused or get an extra point | Write a fresh question set each release, and add wordings from real "not covered" questions |
+
+## Resolved in v2.1.0
+
+| Issue | Cause | Fix |
+|---|---|---|
+| #20: an off-topic question sharing a word with a source got an answer | The gate measured shared words, not whether a sentence answers | The answer test in `src/services/focus.js` |
+| #22: all cases of a rule were listed, whatever the amount asked about | Sentences were chosen by shared words | Amounts and cases are compared; only the matching ones are shown |
+| Cursor jumped from the question box to the source panel after Enter | Opening the first source automatically looked like a key press | Only real key presses move the cursor |
+| Dashboard hidden in the footer, with three figures and few charts | The 2.0.0 brief, followed without question | In the menu, with key figures and charts |
+| Version history and About in the footer | Kept from 1.x, against how the owner's other sites work | Version number only |
 
 ## Resolved in v2.0.0
 
