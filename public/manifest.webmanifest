@@ -4,7 +4,7 @@
   "description": "AI assistant for teams building lending and payments products",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1017",
-  "theme_color": "#0d1017",
+  "background_color": "#111822",
+  "theme_color": "#111822",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

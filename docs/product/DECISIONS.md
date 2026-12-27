@@ -58,3 +58,29 @@ Architecture decision records, short form. Each says what was decided, why, what
 **Decision.** Two floors in code: the build drops public sections below `KB_MIN_EVIDENCE` (default `sourced`), and the checker refuses any public passage below `CITE_MIN_EVIDENCE` (default `sourced`). Internal, role-gated content is exempt. Evidence badges are removed from the UI because every citation is verified.
 **Trade-off.** Ten documents stop being cited until verified (ISSUES #9); those questions get "not covered by verified sources". Accepted: a clear "not covered" is better than a citation to an unverified summary.
 
+## D12. Asking is the home screen, and a follow-up needs no extra step (2.0.0, 2026-12-26)
+**Decision.** One question box for the whole product. After an answer it stays under it and continues the same chat. "New chat" is optional.
+**Why.** The owner asked for follow-ups without selecting a new question. Two boxes on Home and Ask lost typed text and split the history.
+**Cost.** Each follow-up uses a free question, so the weekly limit of one hides the feature (ISSUES #19).
+
+## D13. The source opens on the page (2.0.0)
+**Decision.** Each point has a paragraph button. The source opens beside the answer from 992 px, and under its point below that. The cited sentence comes first and is highlighted.
+**Why.** Checking an answer is the product. Hover doesn't exist on a phone, and leaving the site loses the answer. Three directions were scored; the owner combined the best two.
+**Alternatives.** A popover (not usable by touch) and a bottom sheet (covers the point being checked).
+
+## D14. Test traffic is labelled, not blocked or deleted (2.0.0)
+**Decision.** Our tests send `x-traffic: test`. The label is stored and read only by the dashboard. Rows with no label are left out of usage figures.
+**Why.** The figures must describe visitors. The header is public knowledge, so it can't be allowed to change limits or logging. A secret would add something to rotate and protect for no gain.
+**Trade-off.** Someone could leave their own questions out of the figures. That affects nothing else.
+
+## D15. The interface describes only what is live (2.0.0)
+**Decision.** Counts and names come from `/api/sources` and `/api/health`, not from fixed text.
+**Why.** The full-text library was described before it was loaded. The text now changes by itself when it is.
+
+## D16. A still bookshelf as the visual anchor (2.0.0)
+**Decision.** The shelf is drawn from the live source list, and a withdrawn document leans. No moving background, one colour per chart, colour only for meaning.
+**Why.** It belongs to the subject, carries real information and doesn't compete with the question box. It shares the portfolio's type, spacing and theme menu, but not its cricket ground. Supersedes the animated backgrounds of 1.1 and 1.2.
+
+## D17. Screens load their own code (2.0.0)
+**Decision.** Plain JavaScript modules, with Sources, Dashboard and Status imported when first opened.
+**Why.** Keeps D9 (no framework) and sends less code to someone who only asks a question. No build step or dependency was added.

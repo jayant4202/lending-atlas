@@ -5,7 +5,7 @@ Defence in depth, from the visitor's browser to the stored row. The threat model
 | # | Layer | Controls | Code |
 |---|---|---|---|
 | 1 | **Edge (Cloudflare)** | TLS, HSTS preload, DDoS protection; owner-set Bot Fight Mode and WAF rate rule | Dashboard |
-| 2 | **Browser** | CSP `default-src 'self'` with no inline script, `frame-ancestors 'none'`, COOP and CORP same-origin, Permissions-Policy (microphone only for self), no third-party code, DOM built with `textContent` only (no `innerHTML` for data) | `src/lib/http.js`, `public/app.js` |
+| 2 | **Browser** | CSP `default-src 'self'` with no inline script, `frame-ancestors 'none'`, COOP and CORP same-origin, Permissions-Policy (microphone only for self), no third-party code, DOM built with `textContent` only (no `innerHTML` for data) | `src/lib/http.js`, `public/ui.js` |
 | 3 | **Gateway (application)** | Same-origin check on POST, JSON content type, body and query caps, method allow-list, per-visitor rate limit, weekly pass and global ceilings (fail closed), Turnstile option, Idempotency-Key | `src/index.js`, `src/lib/identity.js`, `src/services/quota.js` |
 | 4 | **Identity and privacy** | Signed HttpOnly SameSite=Lax cookie; HMAC pseudonyms for cookie and IP; daily-rotating log pseudonym; no raw IP stored or logged | `src/lib/identity.js` |
 | 5 | **Input safety** | PII masking before processing; injection and advice detection; masked text only reaches retrieval, logs and (if on) the model | `src/lib/pii.js`, `src/services/query.js` |

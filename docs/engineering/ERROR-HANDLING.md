@@ -37,11 +37,11 @@ Headers: `x-trace-id` (equals `reference`), `traceparent`, `cache-control: no-st
 | `assets_unavailable` | 503 | Static asset binding missing | Plain error page | n/a |
 | `internal` | 500 | Anything unexpected | "Something went wrong" with the reference | Yes |
 
-Client-side (`public/app.js`):
+Client-side (`public/ui.js`, `public/ask.js`). The typed question always goes back into the box:
 
 | Condition | Message |
 |---|---|
-| `navigator.onLine` false or fetch failed | "Can't reach Lending Atlas. Check your connection." (offline banner too) |
+| `navigator.onLine` false or fetch failed | "Connection problem", with Try again. While offline, the note under the question box says so |
 | No response within `CLIENT_TIMEOUT_MS` (15 s) | "This is taking too long." with retry |
 
 ## Fallbacks
@@ -52,7 +52,7 @@ Client-side (`public/app.js`):
 | Edge cache | Answer computed normally |
 | D1 on question path | Fail closed (`quota_unavailable`): limits protect cost |
 | D1 on logging | Answer still returned; log failure logged as a warning |
-| D1 on metrics or feedback | Dashboard and feedback show a clear message; Ask, Sources and How to use keep working |
+| D1 on metrics or feedback | Dashboard and feedback show a clear message; Ask, Sources and How it works keep working |
 | Rate-limit counter | Fails open for reads (the question quota still fails closed) |
 | Health endpoint unreachable | Status tab shows an outage banner |
 

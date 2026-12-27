@@ -2,6 +2,7 @@
 # Live checks against a deployed Lending Atlas. Usage: bash scripts/smoke.sh <base-url>
 # Read-only except for requests the server must refuse (cross-site POST, wrong content type) and one
 # question (free: answers are extractive, no model call). Safe to run against production at any time.
+# Every request says `x-traffic: test`, so the dashboard doesn't count it as a visitor's.
 # SITE_HOST (optional) adds TLS certificate checks for the custom domain.
 set -uo pipefail
 
@@ -15,7 +16,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 ok() { pass=$((pass + 1)); echo "  ✓ $1"; }
 bad() { fail=$((fail + 1)); echo "  ✗ $1"; [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::error title=Smoke test::$1"; }
-fetch() { local name=$1; shift; curl -sS --max-time 20 -D "$tmp/$name.h" -o "$tmp/$name.b" -w '%{http_code}' "$@" 2>/dev/null || echo 000; }
+fetch() { local name=$1; shift; curl -sS --max-time 20 -H 'x-traffic: test' -D "$tmp/$name.h" -o "$tmp/$name.b" -w '%{http_code}' "$@" 2>/dev/null || echo 000; }
 header() { grep -i "^$2:" "$tmp/$1.h" | head -1 | cut -d' ' -f2- | tr -d '\r'; }
 expect_status() { [[ "$2" == "$3" ]] && ok "$1 → $3" || bad "$1: expected $3, got $2"; }
 expect_header() { local v; v=$(header "$1" "$2"); [[ "$v" == *"$3"* ]] && ok "$1 $2 contains '$3'" || bad "$1 $2: expected '$3', got '${v:-missing}'"; }
@@ -41,7 +42,7 @@ expect_header home content-security-policy "frame-ancestors 'none'"
 expect_header home strict-transport-security "max-age=63072000"
 expect_header home x-content-type-options "nosniff"
 expect_header home permissions-policy "microphone=(self)"
-for asset in app.js charts.js styles.css favicon.svg; do s=$(fetch a "$BASE/$asset"); expect_status "GET /$asset" "$s" 200; done
+for asset in app.js ui.js ask.js answer.js sources.js dashboard.js charts.js status.js theme.js styles.css favicon.svg; do s=$(fetch a "$BASE/$asset"); expect_status "GET /$asset" "$s" 200; done
 
 echo "APIs"
 s=$(fetch cfg "$BASE/api/config"); expect_status "GET /api/config" "$s" 200

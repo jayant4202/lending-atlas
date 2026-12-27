@@ -137,3 +137,32 @@ test("metrics: aggregates only, separates offline retrieval eval from live answe
   assert.equal(down.usage.unavailable, true);
   assert.ok(down.datasets.length > 0, "KB and eval charts still render without the database");
 });
+
+test("metrics: our own checks and rows from before the traffic label are left out, and the dashboard is told how many", async () => {
+  const db = createD1();
+  const repo = makeRepo(db);
+  const row = (id, traffic) => ({ trace_id: id.repeat(32), visitor_hash: "v", query_masked: "q", query_enc: null, query_hash: "h", status: "answered", reason: null, confidence: 0.7, sub_questions: 1, bullets: 1, citations: 1, cited_docs: "rbi-irac-commercial-banks-2025", evidence: "sourced", checker_dropped: 0, mode: "extractive", cache_hit: 0, latency_ms: 10, input_tokens: 0, output_tokens: 0, kb_version: "v", traffic });
+  await repo.logQuery(row("a", "visitor"));
+  await repo.logQuery(row("b", "test"));
+  await repo.logQuery(row("c", "test"));
+  await repo.logQuery(row("d", "anything else")); // only the exact word is a label
+  await repo.logQuery(row("e", "visitor"));
+  db.sqlite.prepare("UPDATE query_log SET traffic = NULL WHERE trace_id = ?").run("e".repeat(32)); // written by 1.2.3
+  await repo.addFeedback({ trace_id: "a".repeat(32), visitor_hash: "v", rating: "up", reason: null });
+  await repo.addFeedback({ trace_id: "b".repeat(32), visitor_hash: "v", rating: "down", reason: "wrong" });
+  const { usage, datasets } = await buildMetrics({ repo, kb: KB, evalResult: EVAL, days: 7 });
+  assert.equal(usage.questions, 2);
+  assert.deepEqual(usage.leftOut, { test: 2, unlabelled: 1 });
+  assert.equal(usage.feedbackCount, 1, "ratings on our own checks don't count either");
+  assert.ok(Date.parse(usage.countingSince) <= Date.now());
+  assert.equal(datasets.find((d) => d.id === "top_cited_docs").rows[0].value, 2);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM query_log").get().n, 5, "nothing is deleted");
+});
+
+test("metrics: the library is counted as visitors see it, without the restricted document", async () => {
+  const m = await buildMetrics({ repo: makeRepo(createD1()), kb: KB, evalResult: EVAL, days: 7 });
+  const open = KB.docs.filter((d) => d.access === "public").length;
+  assert.equal(m.kb.docs, open);
+  assert.equal(m.datasets.find((d) => d.id === "kb_docs_by_type").rows.reduce((n, r) => n + r.value, 0), open);
+  assert.ok(open < KB.docs.length, "the test library has a restricted document to leave out");
+});

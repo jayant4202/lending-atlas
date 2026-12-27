@@ -55,14 +55,22 @@ npx wrangler d1 execute lending-atlas --remote --command "SELECT route, status, 
 | Live answer rate and "not in KB" rate | `query_log.status` (Dashboard) | Rising not-in-KB: content gaps; list them with the second query above |
 | 👎 rate and reasons | `feedback` | *wrong* or *outdated* need a KB fix within a week |
 | Checker drops | `query_log.checker_dropped` | Rising: retrieval surfacing weak passages |
-| Latency p50/p95 | `query_log.latency_ms`, `request_log.duration_ms` | p95 > 300 ms extractive |
+| Latency p50/p95 | `query_log.latency_ms`, `request_log.duration_ms` | Average above 4 s. Live average was about 2.6 s in December 2026; the 2 ms figure is the workflow alone, in process |
 | Cache hit rate | `query_log.cache_hit` | |
 | Tokens per question (generation on) | `query_log.input_tokens`, `output_tokens` | Above the SECURITY.md estimate |
+
+## Visitors and our own tests
+
+Since 2.0.0 every row in `request_log` and `query_log` has a `traffic` label: `visitor`, `test` (the request sent `x-traffic: test`) or empty (written before 2.0.0). The dashboard's usage figures count `visitor` only. The Status page's 24-hour figures count everything, because they describe the service. The label never affects limits or logging. Anything new that tests production must send the header.
+
+```bash
+npx wrangler d1 execute lending-atlas --remote --command "SELECT COALESCE(traffic,'unlabelled') traffic, COUNT(*) questions FROM query_log GROUP BY 1"
+```
 
 ## Health and smoke
 
 - `GET /api/health/live`: liveness, version, commit, KB version (no dependencies).
-- `GET /api/health`: every service, with a canary question through the full maker–checker workflow and a D1 read. The Status tab renders it.
+- `GET /api/health`: every service, with a canary question through the full maker–checker workflow and a D1 read. The Status page renders it.
 - `.github/workflows/smoke.yml`: after each push, waits until production reports the pushed commit, then runs `scripts/smoke.sh` (about 27 checks) and the live browser suite. Also daily at 09:11 IST.
 
 ## Alerts to set up (owner, in Cloudflare)

@@ -34,7 +34,7 @@ git config core.hooksPath .githooks
 |---|---|
 | `npm run build` | Compile the KB and run the eval gate |
 | `npm test` | Unit, integration and service tests (about 1 s) |
-| `npm run test:e2e` | Playwright in 5 browser profiles against a real local Worker on port 8798 |
+| `npm run test:e2e` | Playwright in 6 browser profiles against a real local Worker on port 8798 |
 | `npm run lighthouse` | Lighthouse budgets (starts the e2e server itself) |
 | `npm run test:live` | Read-only browser checks against production (`BASE_URL` overrides) |
 | `npm run smoke` | `scripts/smoke.sh` against production |

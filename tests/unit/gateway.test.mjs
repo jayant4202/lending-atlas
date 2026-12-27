@@ -208,3 +208,25 @@ test("service failure maps to a 503 that names the service and a reference id", 
   const q = await call(env, "/api/quota", { cookie: r.cookie });
   assert.equal(q.json.questionsUsed ?? 0, 0, "the failed question is refunded");
 });
+
+test("x-traffic: test labels the log rows and gives no way around limits, rate limits or logging", async () => {
+  const env = makeEnv({ API_REQUESTS_PER_VISITOR_PER_MINUTE: "6" });
+  const headers = { "x-traffic": "test" };
+  const first = await ask(env, "When does a term loan become an NPA?", { headers });
+  assert.equal(first.status, 200);
+  const again = await ask(env, "When does a term loan become an NPA?", { headers, cookie: first.cookie });
+  assert.equal(again.status, 429, "the weekly limit still applies");
+  assert.equal(again.json.error.code, "weekly_limit");
+  const rows = (table) => env.DB.sqlite.prepare(`SELECT traffic, COUNT(*) n FROM ${table} GROUP BY traffic`).all().map((r) => ({ ...r }));
+  assert.deepEqual(rows("query_log"), [{ traffic: "test", n: 1 }], "the question is logged");
+  assert.deepEqual(rows("request_log"), [{ traffic: "test", n: 2 }], "both requests are logged");
+  const codes = [];
+  for (let i = 0; i < 7; i++) codes.push((await call(env, "/api/config", { headers })).status);
+  assert.equal(codes.at(-1), 429, "the rate limit still applies");
+  const visitor = await ask(env, "What is an NPA?", { ip: "198.51.100.9" });
+  assert.equal(visitor.status, 200);
+  assert.deepEqual(rows("query_log"), [{ traffic: "test", n: 1 }, { traffic: "visitor", n: 1 }]);
+  const forged = await ask(env, "What is an NPA?", { ip: "198.51.100.10", headers: { "x-traffic": "admin" } });
+  assert.equal(forged.status, 200);
+  assert.equal(rows("query_log").find((r) => r.traffic === "visitor").n, 2, "any other value is a visitor");
+});
