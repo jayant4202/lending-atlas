@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 export async function expectAccessible(page, context = "page") {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const serious = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`), `${context} accessibility`).toEqual([]);
+  expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length}), first at ${v.nodes[0].target}: ${v.nodes[0].any[0]?.message ?? ""}`), `${context} accessibility`).toEqual([]);
 }
 
 /** Collects console errors and CSP violations for the test. */

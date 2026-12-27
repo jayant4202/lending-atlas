@@ -1,4 +1,4 @@
-# TEMPORARY: remove before 2.0.0 is merged. Finds what makes Firefox crash on Linux (scripts/diagnose-firefox.mjs).
+# TEMPORARY: remove before 2.0.0 is merged. Finds what makes Firefox crash on Linux (tests/diagnose).
 name: Diagnose Firefox
 
 on:
@@ -15,7 +15,7 @@ jobs:
   firefox:
     name: Firefox on Linux
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -23,8 +23,20 @@ jobs:
           node-version: 24
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps firefox
-      - name: Start the app and run the diagnosis
+      - name: Real tests, each step timed
+        run: npx playwright test -c playwright.diagnose.config.js --project=real || true
+        env:
+          PHASE: Real tests
+          DEBUG: pw:browser
+          DEBUG_FILE: browser.log
+      - name: One suspect off at a time, on the same data
         run: |
-          (npm run dev:e2e > server.log 2>&1 &)
+          (npx wrangler dev --port 8798 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var QUESTIONS_PER_SESSION:1000 --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000 > server.log 2>&1 &)
           for i in $(seq 90); do curl -sf http://localhost:8798/api/health/live > /dev/null && break; sleep 1; done
-          node scripts/diagnose-firefox.mjs
+          npx playwright test -c playwright.diagnose.config.js --project=cases --project=untraced || true
+        env:
+          PHASE: Suspects
+      - name: Browser messages
+        if: always()
+        run: |
+          echo "::notice title=Browser log::$(grep -aiE 'crash|assert|MOZ_|signal|SIG[A-Z]+|memory|fatal' browser.log | cut -c1-260 | sort | uniq -c | sort -rn | head -25 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"
