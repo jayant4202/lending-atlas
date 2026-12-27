@@ -296,7 +296,6 @@ test("dashboard: visitors only, one colour per chart, own chart and figure persi
   await expect(page.locator(".card")).toHaveCount(before);
 });
 
-// Its own page load: Playwright's Firefox crashes in an axe scan that follows a locator watching replaced elements (ISSUES.md #10).
 test("dashboard: with an own chart, figure and open table it is accessible and exports as PDF", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("la-dashboard", JSON.stringify({ kpis: [{ id: "evalMrr" }], charts: [{ id: "kb_docs_by_type", type: "bar", title: "My doc mix" }] })));
   await page.goto("/#dashboard");

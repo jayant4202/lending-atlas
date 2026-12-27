@@ -20,7 +20,7 @@ A redesign built around asking a question and checking the answer, plus three ac
 - **Ask is the home screen**, and Home and Ask share one question box. The menu is Ask, Sources and How it works. "How to use" is part of How it works; Dashboard and Status moved to the footer. Every old link still works.
 - "Not covered" is a plain result with the closest sources, not a warning.
 - The free-question limit is stated once, and the character count appears only near the limit.
-- Dashboard: three figures, one colour per chart, no empty tiles, custom charts under "Add your own charts and figures".
+- Dashboard: three figures, charts in an even grid, one colour per chart, no empty tiles, custom charts under "Add your own charts and figures".
 - Status: a list in plain words, with technical detail behind a tap.
 - A still drawing of the source library replaces the animated background.
 

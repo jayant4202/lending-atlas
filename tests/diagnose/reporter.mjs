@@ -2,7 +2,7 @@
 export default class {
   constructor() { this.lines = []; }
   onTestEnd(test, result) {
-    const slow = [], walk = (steps, depth) => { for (const s of steps) { if (s.duration > 1200 || s.duration < 0 || s.error) slow.push(`${"  ".repeat(depth)}${s.title.slice(0, 90)} ${s.duration} ms${s.error ? ` ERROR ${String(s.error.message).split("\n")[0].slice(0, 90)}` : ""}`); walk(s.steps, depth + 1); } };
+    const slow = [], walk = (steps, depth) => { for (const s of steps) { if (s.duration > 1200 || s.duration < 0 || s.error) slow.push(`${"  ".repeat(depth)}${s.title.slice(0, 90)}${s.location ? ` line ${s.location.line}` : ""} ${s.duration} ms${s.error ? ` ERROR ${String(s.error.message).split("\n")[0].slice(0, 90)}` : ""}`); walk(s.steps, depth + 1); } };
     walk(result.steps, 1);
     for (const e of result.errors) for (const l of String(e.message).split("\n")) if (/first at/.test(l)) slow.push(`  ${l.slice(0, 300)}`);
     const beat = test.annotations.concat(result.annotations || []).filter((a) => a.type === "beat").map((a) => a.description);

@@ -148,7 +148,8 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 | Smoke script, local | 38 / 39; the one failure is "no build commit", expected outside Workers Builds | `scripts/smoke.sh http://localhost:8798` |
 | Screens reviewed by eye | Every screen and answer state at least once. The main screens on phone, tablet and desktop in both themes; the error states and legal pages in one theme per size | screenshots |
 | `npm` commands | **Not run as such:** npm isn't installed on the release machine. Each command's underlying script was run directly. CI runs the real ones | |
-| First CI run (commit `bb1a453`) | **8 failed:** 6 from a Safari console error about a viewport setting, 1 from the header at 320 px with Linux fonts, 1 Firefox crash (ISSUES #10). Fixed here; the next CI run confirms the Linux results | GitHub Actions |
+| First CI run (commit `bb1a453`) | **8 failed:** 6 from a Safari console error about a viewport setting, 1 from the header at 320 px with Linux fonts, 1 Firefox dashboard failure. The first seven are fixed and pass on GitHub | GitHub Actions |
+| Later CI runs (up to commit `304e7a3`) | **2 failed**, both Firefox on Linux, both on the dashboard (ISSUES #23). Not confirmed fixed until the end-to-end jobs pass | GitHub Actions |
 | Production, real phones, screen readers, a real microphone | **Not run** | |
 
 ### v1.2.3 (2026-12-21), pre-release, local

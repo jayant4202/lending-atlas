@@ -3,8 +3,8 @@ import { test, expect } from "@playwright/test";
 import { expectAccessible, freshVisitor, loaded } from "../e2e/helpers.js";
 
 const CASES = {
-  control: {}, "no visitor data": { empty: true }, "no extra headers": { plain: true }, "no text-wrap": { css: "*{text-wrap:wrap!important}" },
-  "no columns": { css: ".cards{columns:auto!important}" }, "no forms": { strip: "#builder form" }, "no selects": { strip: "#builder select" }, "plain font": { css: ":root{--font:'Liberation Sans',sans-serif!important}" },
+  control: {}, "old columns": { css: ".cards{display:block!important;columns:24rem!important;column-gap:1rem!important}.card{margin-bottom:1rem!important;break-inside:avoid!important}" }, "no visitor data": { empty: true }, "no extra headers": { plain: true }, "no text-wrap": { css: "*{text-wrap:wrap!important}" },
+  "no forms": { strip: "#builder form" }, "no selects": { strip: "#builder select" }, "plain font": { css: ":root{--font:'Liberation Sans',sans-serif!important}" },
   "builder closed": { closed: true }, "no table": { noTable: true }, "no role lookup": { noRole: true }, "no axe": { noAxe: true }, "no top link": { css: "#top-link{display:none!important}" },
 };
 const own = () => localStorage.setItem("la-dashboard", JSON.stringify({ kpis: [{ id: "evalMrr" }], charts: [{ id: "kb_docs_by_type", type: "bar", title: "My doc mix" }] }));
