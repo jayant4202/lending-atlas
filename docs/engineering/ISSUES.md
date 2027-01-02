@@ -6,7 +6,6 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 
 | # | Severity | Issue | Impact | Workaround / plan |
 |---|---|---|---|---|
-| 1 | S3 | "What happens if I pay my EMI late?" is refused as not covered, although the penal-charges circular has relevant rules | Visitor gets no answer where the sources could help | Add "late payment" and "EMI delay" to the vocabulary, with test cases (ROADMAP Next) |
 | 2 | L | Visitors sharing an IP (office, carrier NAT) share one weekly pass | A colleague may find the pass already used | Documented in DECISIONS D6; consider raising the IP subject's limit (v1.1) |
 | 4 | L | Live generation has only been tested with a mocked model client | Launch risk if enabled without a live run | Run the enablement checklist in SETUP.md and record results in TESTING.md |
 | 5 | L | Voice input depends on the browser's speech recognition (not in Firefox; Chrome sends audio to Google) | No mic button in Firefox | Stated on the Status page and in PRIVACY |
@@ -23,9 +22,21 @@ Known issues, limitations and incidents. Severity: **S1** (outage or wrong regul
 | 18 | L | Health and Status read the corpus catalogue's passage count (about 1,800 rows read per health call) and show per-document passages (29,855), not distinct (21,115) | Cosmetic; 1,800 rows per call is far inside 5 million a day | Cache the figure per isolate (v1.3) |
 | 10 | L | Firefox's Playwright browser crashes ("Page crashed") in an axe scan if a locator was polling an element while the page replaced it, or after `getByLabel` on the question box. The same steps in Playwright's Firefox outside the test runner never crashed (36 runs) | Test-only | Tests use `#q`, and `answered()` in `tests/e2e/helpers.js` waits inside the page. Re-check when Playwright's Firefox is updated |
 | 19 | S3 | Production allows one question per visitor per week, so nobody can send a follow-up | The main addition in 2.0.0 is visible but unusable | Owner decision: set `QUESTIONS_PER_SESSION` to 3 in `wrangler.jsonc` (ROADMAP Now) |
-| 21 | S3 | "What is the SARFAESI auction notice period?" is called outside lending, and its closest sources are about cards | Wrong reason given; no wrong rule is stated | Add recovery law to the planner's scope words (ROADMAP Next) |
-| 24 | L | Two of the 136 exact-answer questions show a point too many or too few: a jeweller pledging gold bars, and the form of guarantee from a lending service provider | One point beside the question | Kept as failing cases in `eval/precision.json` |
-| 25 | S3 | On questions it wasn't tuned for, the answer test was exactly right about 77% of the time at first attempt (72 of 93) | A new wording can be refused or get an extra point | Write a fresh question set each release, and add wordings from real "not covered" questions |
+| 24 | L | Four of the 191 exact-answer questions show a point too many or too few: a jeweller pledging gold bars, the form of guarantee from a lending service provider, card closure time in Hindi (adds the penalty for delay), and "what is NPA in simple words" (adds the upgrade rule) | One point beside the question | Kept as failing cases in `eval/precision.json` |
+| 25 | S3 | On new wordings the first attempt is right about 63% to 77% of the time (12 of 19 in 2.2.0, 72 of 93 in 2.1.0) | A new wording can be refused or get an extra point | Write a fresh question set each release, and add wordings from real "not covered" questions |
+| 26 | S3 | Not handled yet: days beyond a limit ("91 days overdue"), ranges ("between X and Y"), weight to amount ("20 gram gold"), medium against small enterprises (gives only small), "two-factor rule for online cards" (gives only the exceptions), and whether a current rule is in force | Refused, or part of the answer | ROADMAP Next |
+
+## Resolved in v2.2.0
+
+| Issue | Cause | Fix |
+|---|---|---|
+| #1: "What happens if I pay my EMI late?" refused | Wording missing | Added, with a test question |
+| #21: SARFAESI question called outside lending | Recovery law missing from the scope words | Now "not covered" |
+| Six security weaknesses | See [SECURITY.md](../../SECURITY.md#fixed-in-220) | Fixed, with tests |
+| A refused question used up the weekly question | Counted before the outcome was known | Given back, up to `FREE_REFUSALS_PER_WINDOW` |
+| "Can a bank give me a card without asking" listed six unrelated card rules; "wallet limit without full KYC" gave the full-KYC limit | "Without" wasn't read | Both read as the case they name |
+| Credit-card penalty questions answered from a loan circular | The document's exclusion wasn't used | `not_products` in the document's header |
+| Focus, announcements and silent buttons | Not designed for | Fixed, with browser tests |
 
 ## Resolved in v2.1.0
 

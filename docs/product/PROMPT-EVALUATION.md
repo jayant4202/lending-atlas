@@ -31,8 +31,11 @@ A case passes when: the status matches (`partial` counts as answered); the expec
 |---|---|---|---|---|---|---|---|---|---|
 | 1.0.0 | 25 | 1.0 | 1.0 | 0.925 | 1.0 | 1.0 | 1.0 | 0 | about 2 ms |
 | 2.1.0 | 25 | 1.0 | 1.0 | 0.972 | 1.0 | 1.0 | 1.0 | 0 | about 1 ms |
+| 2.2.0 | 25 | 1.0 | 1.0 | 0.972 | 1.0 | 1.0 | 1.0 | 0 | not compared (busy machine) |
 
 Exact answers, 136 cases: 2.0.0 scored 18% exact and 25% of points on the question; 2.1.0 scores 99% and 98%. First attempts on unseen questions: 77%.
+
+Exact answers, 191 cases: 2.1.0 scores 79% exact and 78% of points on the question; 2.2.0 scores 98% and 98%. First attempts on 19 unseen questions: 63% for both.
 
 ## Prompt and workflow performance (live)
 

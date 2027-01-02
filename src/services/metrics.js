@@ -30,7 +30,7 @@ export function kbDatasets(kb) {
     { id: "kb_docs_by_product", label: "Knowledge base: documents per product", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(pub.byProduct).slice(0, 15) },
     { id: "kb_docs_by_year", label: "Knowledge base: documents by year of issue", group: "Knowledge base", kind: "category", chart: "column", unit: "documents", rows: Object.entries(pub.byYear).sort().map(([label, value]) => ({ label, value })) },
     { id: "kb_sections_by_doc", label: "Knowledge base: passages per source", group: "Knowledge base", kind: "category", unit: "passages", rows: entries(pub.byDoc) },
-    { id: "kb_docs_by_access", label: "Knowledge base: documents by access level", group: "Knowledge base", kind: "category", unit: "documents", rows: entries(kb.stats.byAccess) },
+    { id: "kb_docs_by_access", label: "Knowledge base: documents by access level", group: "Knowledge base", kind: "category", unit: "documents", rows: [{ label: "public", value: pub.docs }] },
   ];
 }
 

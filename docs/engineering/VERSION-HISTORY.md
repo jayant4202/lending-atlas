@@ -6,6 +6,7 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 
 | Version | Date | Theme | Portfolio version that links it |
 |---|---|---|---|
+| [2.2.0](#220--tested-by-seven-people) | 2027-01-02 | Security fixes; everyday wording understood; refusals not counted; better for keyboards and screen readers | 3.0.0 |
 | [2.1.0](#210--only-the-answer) | 2026-12-27 | Only the points that answer the question; dashboard with key figures and charts; simpler footer; centred layout | 1.10.1 (preview image and screenshots still show the older design) |
 | [2.0.0](#200--ask-and-check) | 2026-12-26 | Redesign around asking and checking an answer; follow-ups in the same chat; dashboard counts visitors only | 1.10.1 (new preview image and screenshots needed) |
 | [1.2.3](#123--scanner-probes-get-a-real-404) | 2026-12-21 | Close the six Cloudflare "potential vulnerability scan" issues: unknown paths 404 without assets or D1 | 1.10.1 (no change needed) |
@@ -15,6 +16,63 @@ Detailed notes per release: what shipped, why, how it was verified, what was opt
 | [1.1.0](#110--redesign-and-verified-only-citations) | 2026-12-16 | Redesign; verified-only citations; one question a week | 1.10.1 |
 | 1.0.1 | 2026-12-15 | Deploy fix: real D1 `database_id` (see CHANGELOG) | 1.10.0 |
 | [1.0.0](#100--first-release) | 2026-12-15 | First release: cited answers, no guessing | 1.10.0 |
+
+## 2.2.0 — Tested by seven people
+
+**Goal.** No known weakness in the service, and no everyday use that breaks it or confuses someone.
+
+**Why.** The owner asked for a security test and for the app to be tried end to end by personas at every level of skill ([PERSONAS.md](PERSONAS.md)).
+
+### What shipped
+
+| Area | Change |
+|---|---|
+| Security | Six fixes, listed in [SECURITY.md](../../SECURITY.md#fixed-in-220) |
+| Understanding | Everyday wording, misspellings, Hindi in English letters and short amounts are read |
+| Answers | Two amounts answered separately; withdrawn rules kept apart from current ones; "Strong match" is stricter |
+| Limit | Refusals aren't counted, up to `FREE_REFUSALS_PER_WINDOW` |
+| Access | Everything that changes is announced, and the keyboard keeps its place |
+| Dashboard | No share on fewer than 10 ratings; fresh figures; complete printouts |
+
+### Accuracy, on the same questions
+
+| Set | 2.1.0 | 2.2.0 |
+|---|---|---|
+| All 191: exactly the right points | 151 (79%) | 187 (98%) |
+| All 191: points that answer the question | 77.6% | 97.8% |
+| 36 persona questions | 5 | 36 |
+| The 136 questions from 2.1.0 | 134 | 134 |
+| Uncovered questions refused | 92% of 51 | 51 of 51 |
+
+**How far to trust this.** The new questions were used for tuning. On 19 questions written afterwards, the first attempt was right on 12 (63%), the same as 2.1.0. So expect the app to handle the kinds of wording people tried, not every wording. Two of those 19 gave a misleading answer, now fixed. Known misses: ISSUES #24 and #25.
+
+### Operator changes
+
+- New optional variable `FREE_REFUSALS_PER_WINDOW` (default 3). No secret, database change or paid service.
+- The reference on an answer can now differ from the request's trace id; the `answer` log event has both ([OBSERVABILITY.md](OBSERVABILITY.md)).
+
+### Verification
+
+Full results: [TESTING.md → v2.2.0](TESTING.md#v220-2027-01-02-pre-release-local). Unit **99/99**, end-to-end **324 passed, 99 skipped, 0 failed**. **Not verified:** production, CI on GitHub, real phones, real screen readers, and voice with a real microphone.
+
+### Optimised
+
+| What | Before (2.1.0) | After (2.2.0) |
+|---|---|---|
+| Masking 20,000 characters of hostile text | stopped by hand, it didn't finish | a few milliseconds |
+| JavaScript, all files | 73,760 B | 78030 B (announcements, focus and plain messages) |
+| CSS / HTML | 26,298 / 14,284 B | 26719 / 14463 B |
+| Lighthouse | 100 in all four | 100 in all four categories on Ask and Dashboard, phone and desktop |
+
+### Rollback
+
+Return to **2.1.0** (commit `b14a1f9`): Cloudflare → Workers & Pages → lending-atlas → Deployments → 2.1.0 → **Rollback**, then revert the 2.2.0 commit in GitHub Desktop ([ROLLBACK.md](ROLLBACK.md) §2).
+
+- **Side effects:** the six security weaknesses and the wrong answers return. Prefer fixing forward unless the site is down.
+- **Lighter option:** `FREE_REFUSALS_PER_WINDOW=0` counts every question again, without a rollback.
+- **Database:** nothing to undo.
+- **Visitors' browsers:** saved chats, theme and custom charts work in both versions.
+- **Linked system:** the portfolio needs no change.
 
 ## 2.1.0 — Only the answer
 

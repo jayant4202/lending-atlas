@@ -45,12 +45,13 @@ function build(ontology) {
   const short = new Set(Object.keys(ontology.acronyms || {}));
   const one = (w) => (w.endsWith("s") && short.has(w.slice(0, -1)) ? w.slice(0, -1) : stem(w)); // PPIs, NPAs, DLAs
   const toks = (t) => words(t).flatMap((w) => w.split(".").length > 1 && !/\d/.test(w) ? w.split(".") : [w]).map(one);
-  const sets = Object.entries(ontology.cases || {}).map(([id, s]) => ({ id, scope: s.scope, appliesTo: Boolean(s.appliesTo), byProduct: Boolean(s.byProduct), parents: s.parents || {}, axis: s.axis || id }));
+  const sets = Object.entries(ontology.cases || {}).map(([id, s]) => ({ id, scope: s.scope, appliesTo: Boolean(s.appliesTo), byProduct: Boolean(s.byProduct), parents: s.parents || {}, carry: s.carry !== false, axis: s.axis || id }));
   // Every phrase, filed under its first word, so a text is read once however large the vocabulary grows.
   const index = new Map();
   const file = (set, groups) => { for (const [id, phrases] of Object.entries(groups || {})) for (const x of phrases) { const p = toks(x); if (!p.length) continue; if (!index.has(p[0])) index.set(p[0], []); index.get(p[0]).push({ set, id, p }); } };
   for (const [id, s] of Object.entries(ontology.cases || {})) file(id, s.members);
   file(ASPECTS, ontology.aspects);
+  const leads = ontology.lead || [];
   const filler = new Set((ontology.filler || []).map(stem));
 
   /** What a text names, per set, in the order it names them. The longest phrase wins, so "sub-standard asset" isn't also "standard asset". */
@@ -89,15 +90,15 @@ function build(ontology) {
     const plain = [...new Set(words(text).flatMap((w, i) => (used.has(i) || isStopWord(w) || filler.has(stem(w)) || /^\d/.test(w) || w.length < 2 ? [] : [stem(w)])))].map((x) => ({ t: x, alts: alts.get(x) || [] }));
     const low = normalize(text), amounts = amountsIn(text);
     const amount = amounts.length ? { n: amounts[0].n, more: /\b(above|over|more than|exceed\w*|beyond)\b/.test(low.slice(0, amounts[0].at)), less: /\b(below|under|less than|up ?to)\b/.test(low.slice(0, amounts[0].at)) } : null;
-    const q = { cases, aspects, main: aspects.find((x) => x !== "bound") || null, who: /\bwho\b/.test(low), plain, amount,
+    const q = { cases, aspects, main: aspects.find((x) => leads.includes(x)) || aspects.find((x) => x !== "bound") || null, who: /\bwho\b/.test(low), plain, amount,
       time: /\bhow (?:long|fast|soon|quickly|many (?:days|months|years|hours))\b|\b(?:tat|timeline|turnaround|deadline)\b/.test(low),
       much: /\bhow much\b/.test(low),
       number: /\bhow (?:much|many)\b|\bwhat (?:per ?cent|percentage)\b/.test(low) };
     if (q.time) q.number = false;
     if (!earlier) return q;
     const replaced = new Set(sets.filter((s) => cases[s.id].length).map((s) => s.axis));
-    const same = Object.fromEntries(sets.map((s) => [s.id, replaced.has(s.axis) ? cases[s.id] : earlier.cases[s.id]]));
     const newTopic = subjectOnly || q.time || q.number || q.aspects.some((x) => x !== "bound");
+    const same = Object.fromEntries(sets.map((s) => [s.id, replaced.has(s.axis) ? cases[s.id] : newTopic && !s.carry ? [] : earlier.cases[s.id]]));
     return { ...q, main: q.main || earlier.main, cases: same, aspects: newTopic ? q.aspects : [...new Set([...earlier.aspects, ...q.aspects])], plain: newTopic ? q.plain : [...earlier.plain, ...q.plain],
       amount: q.amount || (newTopic ? null : earlier.amount), time: q.time || (!newTopic && earlier.time), number: q.number || (!newTopic && earlier.number) };
   }
@@ -108,6 +109,7 @@ function build(ontology) {
    * not_asked (doesn't mention what was asked), no_figure (a time or number was asked for and there is none).
    */
   function judge(q, { line, heading = "", doc }) {
+    if (doc?.notProducts?.some((x) => Object.values(q.cases).some((c) => c.includes(x)))) return { ok: false, reason: "other_case" }; // the document says it doesn't apply
     const l = read(line), h = read(heading), d = read(`${doc?.title || ""} ${doc?.short || ""}`);
     for (const s of sets) {
       const want = q.cases[s.id];
@@ -124,9 +126,11 @@ function build(ontology) {
       if (b && (q.amount.more ? b.upTo <= q.amount.n : q.amount.less ? b.over >= q.amount.n : !(q.amount.n > b.over && q.amount.n <= b.upTo))) return { ok: false, reason: "other_amount" };
     }
     let points = 0;
+    const direct = q.aspects.some((a) => a !== "bound" && l.aspects.has(a));
     for (const a of q.aspects) {
       if (l.aspects.has(a)) points += 1;
       else if (h.aspects.has(a) && a !== "bound") points += 0.5;
+      else if (direct && d.aspects.has(a) && a !== "bound") points += 0.25; // one thing in the sentence, the other in its document's name
       else return { ok: false, reason: "not_asked" };
     }
     const has = (set, g) => set.has(g.t) || g.alts.some((alt) => alt.length && alt.every((x) => set.has(x)));
@@ -149,7 +153,7 @@ function build(ontology) {
     //   rest    it is the source's own catch-all ("all other loans")
     const need = sets.filter((s) => s.scope === "required" && q.cases[s.id].length), names = (r, s) => r.cases[s.id].some((x) => q.cases[s.id].includes(x));
     const lead = (q.main && h.aspects.has(q.main) ? 0.4 : 0) + (q.who && (/^who\b/i.test(heading) || WHO.test(t)) ? 1 : 0) + (sets.some((s) => s.scope === "if-named" && q.cases[s.id].length && names(l, s)) ? 0.5 : 0);
-    return { ok: true, reason: null, score: (asked ? points / asked : 0.5) + lead, named: need.every((s) => names(l, s) || names(h, s) || names(d, s)), main: !q.main || l.aspects.has(q.main) || sets.some((x) => x.scope === "if-named" && names(l, x)), band: Boolean(b), kin: sets.some((s) => q.cases[s.id].some((x) => l.cases[s.id].includes(s.parents[x]))), rest: /\ball other\b/.test(t) };
+    return { ok: true, reason: null, score: (asked ? points / asked : 0.5) + lead, named: need.every((s) => names(l, s) || names(h, s) || names(d, s)), main: !q.main || l.aspects.has(q.main) || sets.some((x) => x.scope === "if-named" && names(l, x)), about: Boolean(q.main && h.aspects.has(q.main)), band: Boolean(b), kin: sets.some((s) => q.cases[s.id].some((x) => l.cases[s.id].includes(s.parents[x]))), rest: /\ball other\b/.test(t) };
   }
   return { question, judge };
 }

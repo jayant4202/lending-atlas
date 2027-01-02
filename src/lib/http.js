@@ -54,6 +54,20 @@ export function problem(status, code, message, extra = {}, headers = {}) {
   return json({ error: { code, message, retryable: status >= 500 || status === 429, ...extra } }, status, headers);
 }
 
+/** The body as text, or null as soon as it passes the cap, so a body sent without a length is never read whole. */
+async function readCapped(request, maxBytes) {
+  if (!request.body) return "";
+  const reader = request.body.getReader(), decoder = new TextDecoder();
+  let size = 0, text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > maxBytes) { await reader.cancel().catch(() => {}); return null; }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /** Reads a JSON body with a hard byte cap. Returns { ok, value } or { ok:false, response }. */
 export async function readJson(request, maxBytes = 4096) {
   const type = request.headers.get("content-type") || "";
@@ -62,8 +76,8 @@ export async function readJson(request, maxBytes = 4096) {
   }
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > maxBytes) return { ok: false, response: problem(413, "too_large", "Request body is too large.") };
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > maxBytes) return { ok: false, response: problem(413, "too_large", "Request body is too large.") };
+  const text = await readCapped(request, maxBytes);
+  if (text == null) return { ok: false, response: problem(413, "too_large", "Request body is too large.") };
   try {
     const value = JSON.parse(text);
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("not an object");

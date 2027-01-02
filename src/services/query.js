@@ -7,6 +7,8 @@
 
 import { words, tokenize, stem, isStopWord, normalize } from "../lib/text.js";
 import { redactPII } from "../lib/pii.js";
+import { makePlain } from "../lib/plain.js";
+import { amountsIn } from "./focus.js";
 
 export const INJECTION = /\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|all)\b.{0,40}\b(instruction|prompt|rule)s?\b|\b(system prompt|developer message|jailbreak|act as|you are now|pretend to be)\b/i;
 const TIME_SENSITIVE = /\b(today|current(?:ly)?|latest|now|this (?:week|month|year)|recent(?:ly)?|live|real[- ]time)\b/i;
@@ -23,7 +25,22 @@ function synonymPattern(key) {
 }
 const QUESTION_WORD = /^(what|when|who|whom|which|how|why|where|is|are|can|does|do|should|must|will|explain|list)\b/i;
 
+// Two or more rupee amounts in one list: "₹3 lakh and ₹6 lakh", "5 or 5.5 lakh". Each is its own question.
+const AMOUNT = String.raw`(?:₹|rs\.?\s?)?\s?\d[\d,]{0,12}(?:\.\d{1,3})?(?:\s?(?:lakhs?|crores?|thousand))?`;
+const AMOUNTS = new RegExp(`(?<![\\w.])${AMOUNT}(?:\\s?(?:,|and|or|vs\\.?|versus|&)\\s?${AMOUNT}){1,3}(?![\\w])`, "i");
+function perAmount(text) {
+  const m = AMOUNTS.exec(text);
+  if (!m || /\bbetween\s*$/i.test(text.slice(0, m.index))) return [text];
+  const list = m[0].split(/\s?(?:,(?!\d)|\band\b|\bor\b|\bvs\.?|\bversus\b|&)\s?/i).map((x) => x.trim()).filter(Boolean), unit = /(?:lakhs?|crores?|thousand)$/i.exec(list.at(-1))?.[0];
+  const each = list.map((x) => (unit && !/[a-z]$/i.test(x) && Number(x.replace(/[^\d.]/g, "")) < 100 ? `${x} ${unit}` : x));
+  if (each.length < 2 || each.some((x) => !amountsIn(x).length)) return [text];
+  return each.map((x) => `${text.slice(0, m.index)}${x}${text.slice(m.index + m[0].length)}`);
+}
+
 export function makeQueryService(kb) {
+  const read = makePlain(kb.ontology), stems = new Set([...Object.keys(kb.index?.postings || kb.postings || {}), ...kb.ontology.filler.map(stem)]);
+  const vocabulary = new Set(words(JSON.stringify([kb.ontology.cases, kb.ontology.aspects, kb.ontology.synonyms, kb.ontology.acronyms])));
+  const plain = (text) => read(text, (w) => isStopWord(w) || stems.has(stem(w)) || vocabulary.has(w));
   const { acronyms, synonyms, domain_terms: domainTerms } = kb.ontology;
   const domain = new Set([...domainTerms.map(stem), ...Object.keys(acronyms)]);
   const siblings = new Map();
@@ -100,7 +117,7 @@ export function makeQueryService(kb) {
       })
       .map((p) => p.trim().replace(/^(and|but|or)\s+/i, ""))
       .filter((p) => tokenize(p).length >= 1);
-    const uniq = [...new Set(parts)];
+    const uniq = [...new Set(parts.flatMap(perAmount))];
     return uniq.length ? uniq.slice(0, max) : [text.trim()];
   }
 
@@ -114,15 +131,18 @@ export function makeQueryService(kb) {
       const masked = redactPII(cleaned);
       const piiFound = masked !== cleaned;
       const injection = INJECTION.test(masked);
-      const subQueries = split(masked, maxSubQuestions).map(expand);
+      const said = plain(masked); // what is searched and judged; `masked` is what the visitor sees
+      const subQueries = split(said.text, maxSubQuestions).map(expand);
       return {
         ok: true,
         masked,
+        plain: said.text,
+        reworded: said.hindi || said.fixed,
         piiFound,
         injection,
-        advice: ADVICE.test(masked),
+        advice: ADVICE.test(said.text),
         timeSensitive: TIME_SENSITIVE.test(masked),
-        isQuestion: QUESTION_WORD.test(masked),
+        isQuestion: QUESTION_WORD.test(said.text),
         subQueries,
         domainHits: subQueries.reduce((a, s) => a + s.domainHits, 0),
       };

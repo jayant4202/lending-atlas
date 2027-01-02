@@ -40,6 +40,7 @@
 | **1.2.1 shipped (2026-12-16)**, production smoke and live suite green. **1.2.2 ready (2026-12-21):** fixes the four CodeQL code-scanning alerts (ReDoS in log redaction, dynamic tab-loader lookup, two parser sanitisation regexes) with no behaviour change | GitHub code scanning on the 1.2.1 push |
 | **2.0.0 ready (2026-12-26):** redesign around asking and checking an answer, follow-ups in the same chat, sources that open in place, dashboard that counts visitors only, and three corrected claims | Owner's redesign brief; audit of 1.2.3 |
 | **2.1.0 ready (2026-12-27):** only the points that answer the question, an exact-answer release gate, dashboard in the menu with key figures and charts, version number only in the footer | Owner's review of 2.0.0 |
+| **2.2.0 ready (2027-01-02):** security fixes, everyday wording and Hindi in English letters understood, refusals not counted, keyboard and screen-reader fixes, all from a security review and seven personas | Owner's request for security and persona testing |
 | **Owner decision:** raise `QUESTIONS_PER_SESSION` from 1 to 3 so visitors can use follow-ups. Free, because answers are assembled without a model | Follow-ups are the main addition in 2.0.0, and one question a week hides them (ISSUES #19) |
 | **1.2.2 shipped (2026-12-21)**: CodeQL 0 open alerts. **1.2.3 ready (2026-12-21):** closes the six Cloudflare vulnerability-scan issues; probes now get a 315-byte 404 instead of the home page, and unknown API routes cost no D1 rows | Cloudflare Workers Issues |
 | **Owner action (optional, free):** a WAF custom rule on the jayantgoswami.com zone blocking `/.env`, `/.git`, `*.php`, `/wp-`, `/actuator` stops probes before they count against the Worker's 100,000 free requests a day (the workers.dev address is outside the zone) | Probe volume is about 100 a day today, so not urgent |
@@ -55,12 +56,12 @@
 | Corpus answer evaluation: a 40-question golden set over the corpus, with per-entity checks (NBFC vs bank vs UCB) | Measure the new layer the way the curated one is measured |
 | Atomic idempotency reservation for concurrent duplicate POSTs (ISSUES #12) | Two simultaneous identical requests cost one question |
 | **Verify the 10 excluded documents** (5 RBI overviews, 5 infrastructure explainers) against primary sources so they can be cited again (ISSUES #9) | Restores coverage of KFS, forex cards, ombudsman, EMI reset, LOS/LMS and refunds without weakening the verified-only rule |
+| **Wordings still missed** (ISSUES #26): days beyond a limit, ranges, weight to amount, medium enterprises, in-force status of current rules | The gaps personas and unseen questions still show |
+| A session with two or three real people: one branch employee, one person with a gold loan, one screen-reader user | Personas played by AI can't replace people |
 | A fresh set of unseen questions every release, and wordings from real "not covered" questions (ISSUES #25) | The honest measure of how well answers generalise |
 | Golden set to 60+ cases, including penal charges, refunds, reconciliation, forex cards and KFS | Measure what we claim to cover |
-| Ontology: late payment ↔ penal charges, EMI delay, and other synonyms from "not in KB" logs (ISSUES #1) | Fewer low-confidence answers |
 | KB additions: KYC Master Direction, NBFC scale-based regulation, card tokenisation, recovery agents, BBPS | Coverage asked for in the brief ("advisories etc.") |
 | Weekly failure review dashboard: top unanswered and 👎 questions, retrieval vs answer split | Close the loop faster |
-| Stop weak answers to off-topic questions, and treat SARFAESI and other recovery law as lending (ISSUES #20, #21) | Trust: "not covered" must be right |
 | Relax the IP subject for shared networks (ISSUES #2) | Fewer false "already used" |
 
 ## 5. Later: v1.4+ "Generative and extensible" (Q1–Q2 2027)

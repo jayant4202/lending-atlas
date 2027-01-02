@@ -15,6 +15,7 @@ const NONE = {
   advice: ["Lending Atlas doesn't recommend products.", "It explains the rules and doesn't give financial advice. Ask about the rule instead, for example “What rules apply to credit card closure?”"],
   unsafe_input: ["This can't be answered.", "Ask a question about loans, cards or payments."],
 };
+const RETRY = / Try the name of the product or rule\.$/; // no use to someone who has to wait for the next question
 const STEP = {
   "query.analyze": "Hid personal details and worked out what you asked", "corpus.search": "Searched the full-text library", "policy.allowedAccess": "Left out documents that aren't public",
   "retrieval.search": "Searched the sources", "rerank.rerank": "Ranked the closest passages", "composer.compose": "Drafted points from those passages",
@@ -84,14 +85,14 @@ wide.addEventListener("change", () => {
 });
 export function hint() { reader().replaceChildren(el("p", { class: "source empty", text: "Choose a paragraph in the answer to read its source here." })); }
 
-function point(a, b, lead) {
+function point(a, b, lead, no) {
   const row = el("li", { class: lead ? "pt lead" : "pt" }, el("p", { text: b.text }));
   if (b.evidence === "uncertain") row.firstChild.append(el("span", { class: "warn small", text: " Not checked line by line." }));
   const cites = el("div", { class: "cites" });
   for (const n of b.cite) {
     const c = a.citations.find((x) => x.n === n);
     if (!c) continue;
-    const btn = el("button", { type: "button", class: "btn cite", "aria-expanded": "false" }, paras(c), icon("down"), el("span", { class: "sr", text: `, show the source: ${c.short}` }));
+    const btn = el("button", { type: "button", class: "btn cite", "aria-expanded": "false" }, paras(c), icon("down"), el("span", { class: "sr", text: `, show the source${no ? ` of point ${no}` : ""}: ${c.short}` }));
     btn.addEventListener("click", (e) => {
       if (opened.has(btn) && !wide.matches) return close(btn);
       if (!opened.has(btn)) {
@@ -118,14 +119,25 @@ export function showFirstSource(node, a) {
   reader().scrollTop = 0;
 }
 
+/** What a screen reader hears when an answer arrives: how good the match is and any warning first, then every point. */
+export function spoken(a) {
+  if (a.status === "no_answer") return `Not covered. ${(NONE[a.reason] || NONE.not_in_kb).join(" ")}${a.uncounted ? " This one didn't use up your free question." : ""}`;
+  const parts = a.sections.map((s) => (s.status !== "answered" ? `${s.question}: not covered.` : [(MATCH[s.confidence?.label] || MATCH.medium).join(". "), s.bullets.length > 1 ? `${s.bullets.length} points.` : "", ...s.bullets.map((b) => b.text)].filter(Boolean).join(" ")));
+  return ["Answer ready.", ...(a.notices || []).map(plain), ...parts].join(" ");
+}
+
 // ---------- the answer ----------
 export function answerNode(a) {
+  try { return build(a); } catch { return el("article", { class: "answer", tabindex: "-1", "aria-label": "Answer" }, el("p", { class: "muted", text: "This saved answer can't be shown. Ask the question again." })); }
+}
+function build(a) {
   const card = el("article", { class: "answer", tabindex: "-1", "aria-label": "Answer", "data-status": a.status });
   if (a.contextUsed) card.append(el("p", { class: "muted small", text: "Read together with your earlier question." }));
   for (const n of a.notices || []) card.append(el("p", { class: "warn", role: "note", text: plain(n) }));
   if (a.status === "no_answer") {
     const [title, text] = Object.hasOwn(NONE, a.reason ?? "") ? NONE[a.reason] : ["The sources don't cover this.", plain(a.message || "")];
-    card.append(el("p", { class: "none", text: title }), el("p", { class: "muted", text }));
+    card.append(el("p", { class: "none", text: title }), el("p", { class: "muted", text: a.noneLeft ? text.replace(RETRY, "") : text }));
+    if (a.uncounted) card.append(el("p", { class: "small", text: "This one didn't use up your free question." }));
   } else {
     for (const s of a.sections) {
       if (a.sections.length > 1) card.append(el("h3", { class: "part", text: s.question }));
@@ -134,16 +146,17 @@ export function answerNode(a) {
       const names = [...new Set(a.citations.filter((c) => s.bullets.some((b) => b.cite.includes(c.n))).map((c) => c.short))].join(" and ");
       const weak = s.confidence?.label === "low";
       const fit = el("p", { class: weak ? "match warn" : "match muted" }, el("strong", { text: `${match}. ` }), `${meaning}${meaning ? " " : ""}From ${names}.`);
-      const points = el("ol", { class: weak ? "pts weak" : "pts" }, lead && point(a, lead, true), ...rest.map((b) => point(a, b)));
-      card.append(...[weak && fit, !lead && el("p", { class: "cases", text: "This rule has several parts. Find the one that fits your case." }), points, !weak && fit].filter(Boolean));
+      const points = el("ol", { class: weak ? "pts weak" : "pts" }, lead && point(a, lead, true, rest.length && 1), ...rest.map((b, i) => point(a, b, false, rest.length + Boolean(lead) > 1 && i + 1 + Boolean(lead))));
+      card.append(...[fit, !lead && el("p", { class: "cases", text: "This rule has several parts. Find the one that fits your case." }), points].filter(Boolean));
     }
   }
+  if (a.terms?.length) card.append(el("p", { class: "muted small", text: `Short forms: ${a.terms.map((t) => `${t.short} is ${t.long}`).join("; ")}.` }));
   if (a.mode === "generative") card.append(el("p", { class: "muted small", text: "Written by an AI model from the cited sources, then checked against them." }));
   if (a.status === "no_answer" && a.related?.length) {
     card.append(el("h3", { class: "part", text: "Closest sources" }), el("ul", { class: "near" }, ...a.related.map((r) => el("li", {}, out(r.url, r.section), el("span", { class: "muted small", text: r.short })))));
   }
   card.append(feedback(a.traceId));
-  const steps = [...new Set((a.steps || []).map((s) => STEP[`${s.agent}.${s.step}`] || STEP[s.step]).filter(Boolean))];
+  const steps = [...new Set((a.steps || []).filter((s) => s.step !== "search" || s.agent !== "corpus" || a.corpusUsed).map((s) => STEP[`${s.agent}.${s.step}`] || STEP[s.step]).filter(Boolean))];
   if (steps.length) card.append(el("details", { class: "made" }, el("summary", { text: "How this answer was made" }), el("ol", {}, ...steps.map((t) => el("li", { text: t }))), el("p", { class: "muted small", text: `It took ${seconds(a.latencyMs || 0)}.` })));
   return card;
 }

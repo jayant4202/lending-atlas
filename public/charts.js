@@ -34,10 +34,10 @@ const tint = (ds, i) => MEANS[ds.series ? ds.series[i] : ds.rows[i].label] || (i
 function rowsChart(ds) {
   const rows = ds.rows.filter((r) => r.value != null), max = ds.unit === "%" ? 100 : Math.max(...rows.map((r) => r.value), 1);
   const shown = rows.length > TOP + 2 ? TOP : rows.length, part = (v, c) => { const i = el("i", { class: `f${c} sw` }); i.style.width = `${(v / max) * 100}%`; return i; };
-  return [el("ul", { class: "bars" }, ...rows.slice(0, shown).map((r, i) => el("li", {}, el("span", { text: r.label }),
+  return [el("ul", { class: "bars" }, ...rows.map((r, i) => el("li", { class: i < shown ? null : "more" }, el("span", { text: r.label }),
     el("b", { text: ds.series ? `${r.values[ds.series[0]]} of ${r.value}` : fmt(r.value, ds.unit) }),
     el("span", { class: "bar1", "aria-hidden": "true" }, ...(ds.series ? ds.series.filter((s) => r.values[s]).map((s) => part(r.values[s], MEANS[s])) : [part(r.value, tint(ds, i))]))))),
-  rows.length > shown && el("p", { class: "muted small", text: `And ${rows.length - shown} more in the table.` })];
+  rows.length > shown && el("p", { class: "muted small rest", text: `And ${rows.length - shown} more in the table.` })];
 }
 
 /** Parts of a whole: a ring with the total in the middle, and every part named beside it. */
@@ -58,7 +58,7 @@ function ringChart(ds) {
 
 function drawTime(box, ds, line) {
   const series = ds.series || ["value"], rows = ds.rows, get = (r, s) => Number(ds.series ? r.values[s] : r.value) || 0;
-  const W = Math.max(220, Math.round(box.clientWidth)), H = 190, L = 44, R = 10, T = 10, B = 26;
+  const W = Math.max(220, Math.round(box.clientWidth)), H = 190, L = 52, R = 10, T = 10, B = 26;
   const max = niceMax(Math.max(...rows.map((r) => series.reduce((n, s) => n + get(r, s), 0))), ds.unit), band = (W - L - R) / rows.length;
   const x = (i) => L + band * (i + 0.5), y = (v) => T + (H - T - B) * (1 - v / max);
   const say = (r) => `${when(r.label)}: ${ds.series ? series.map((s) => `${get(r, s)} ${(NAME[s] || s).toLowerCase()}`).join(", ") : fmt(r.value, ds.unit)}`;
@@ -92,9 +92,9 @@ function drawTime(box, ds, line) {
   const hide = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); };
   box.onpointermove = box.onpointerdown = (e) => { const r = svg.getBoundingClientRect(); show(Math.floor((((e.clientX - r.left) / r.width) * W - L) / band)); };
   box.onpointerleave = hide;
-  box.onfocus = () => { if (at < 0) show(rows.length - 1); };
+  box.onfocus = () => { if (at < 0) show(ds.kind === "category" ? 0 : rows.length - 1); }; // the latest day, or the first of a list
   box.onblur = () => { hide(); at = -1; };
-  box.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); show(at + d); } };
+  box.onkeydown = (e) => { const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: rows.length - 1 }[e.key]; if (to != null) { e.preventDefault(); show(to); } };
   box.replaceChildren(svg, tip);
 }
 const redraw = new ResizeObserver((entries) => { for (const { target } of entries) if (target.clientWidth && target.clientWidth !== target.drawnAt) { target.drawnAt = target.clientWidth; target.draw(); } });
@@ -131,7 +131,7 @@ export function chart(ds, { type, title, caption, size, onRemove }) {
     if (ds.series) card.append(el("p", { class: "legend small" }, ...ds.series.map((s, i) => el("span", {}, el("i", { class: `f${tint(ds, i)} sw`, "aria-hidden": "true" }), NAME[s] || s))));
     const t = trendLine(ds);
     if (t) card.append(el("p", { class: "small", text: t }));
-    card.append(el("details", {}, el("summary", { text: "Show as a table" }), table(ds)));
+    card.append(el("details", {}, el("summary", {}, "Show as a table", el("span", { class: "sr", text: `: ${title}` })), table(ds)));
   }
   if (onRemove) card.append(el("button", { type: "button", class: "btn remove", "aria-label": `Remove ${title}`, text: "Remove", onclick: onRemove }));
   return card;

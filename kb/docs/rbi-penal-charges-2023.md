@@ -9,6 +9,7 @@ issued: 2023-08-18
 status: in-force
 url: https://www.rbi.org.in/Scripts/BS_CircularIndexDisplay.aspx?Id=12527
 products: [personal-loan, home-loan, msme-loan, gold-loan, overdraft, all-credit]
+not_products: [credit-card]
 topics: [penal-charges, fair-practices, kfs, disclosure, penal-interest]
 applies_to: [commercial-banks, nbfc, cooperative-banks, aifi]
 access: public

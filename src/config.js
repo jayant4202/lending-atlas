@@ -36,6 +36,8 @@ export function loadConfig(env = {}) {
     quotaWindowDays: int(env.QUOTA_WINDOW_DAYS, 7, 1, 31),
     questionsPerSession: int(env.QUESTIONS_PER_SESSION, 1, 1, 1000),
     sessionMinutes: int(env.SESSION_MINUTES, 30, 5, 1440),
+    // A question the sources don't cover gave the visitor nothing, so the first few in a window aren't counted.
+    freeRefusalsPerWindow: int(env.FREE_REFUSALS_PER_WINDOW, 3, 0, 20),
     apiRequestsPerVisitorPerMinute: int(env.API_REQUESTS_PER_VISITOR_PER_MINUTE, 60, 5, 10000),
     questionsPerDayGlobal: int(env.QUESTIONS_PER_DAY_GLOBAL, 5000, 0, 1000000),
     requireTurnstile: bool(env.REQUIRE_TURNSTILE, false),
@@ -94,10 +96,10 @@ export function loadConfig(env = {}) {
     corsOrigins: list(env.CORS_ORIGINS, []),
     examples: list(env.EXAMPLE_QUESTIONS, [
       "What is the maximum LTV for a gold loan of ₹3 lakh?",
-      "Can an LSP collect repayments in its own pool account?",
+      "How many days does a bank have to close a credit card?",
       "When does a term loan become an NPA?",
       "What is the TAT for a failed UPI transfer?",
-      "What is the cooling-off period for digital loans?",
+      "When must pledged gold be returned after the loan is repaid?",
     ]).slice(0, 8),
 
     // Secret presence only: values are never copied into config or logs.

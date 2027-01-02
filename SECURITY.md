@@ -96,6 +96,21 @@ Live generation is **off** in v1.0.0, so the service makes no paid calls. Answer
 
 Before enabling generation: set a **hard monthly spend limit in the Anthropic Console** (for example $25), turn on Turnstile, and measure real cost per run on a staging deployment. Live generation has only been tested with a mocked client; that is a launch risk until a live run is recorded in [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
+## Fixed in 2.2.0
+
+Found by reviewing the code and by a tester playing a security researcher. All are fixed, and each has a test in `tests/unit/hardening.test.mjs`. We know of no use against the live site.
+
+| Weakness | Fix |
+|---|---|
+| A crafted long question could keep the masking step busy | The pattern runs in time proportional to the text |
+| A request body without an end was read until the connection closed | Reading stops at `MAX_BODY_BYTES` |
+| Feedback with the wrong type of reference caused a server error | Refused as a bad request |
+| A late write could lower the count of used questions | A count can only go up, and a newer session is never overwritten |
+| Repeating a `traceparent` header kept a question out of the log | Each answer gets its own reference |
+| Counting was split over two steps, so parallel questions could in theory pass the limit. We couldn't make it happen | Counted in one step, and given back on failure |
+
+Saved chats can no longer put anything but web addresses into links.
+
 ## Hardening the owner should do in Cloudflare
 
 - Bot Fight Mode or Super Bot Fight Mode on the `jayantgoswami.com` zone.

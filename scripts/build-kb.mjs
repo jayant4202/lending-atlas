@@ -137,6 +137,8 @@ export function buildIndex({ includeRestricted = INCLUDE_RESTRICTED, now = new D
       validate(meta, allSections, f);
       const sections = meta.access === "public" ? allSections.filter((s) => EVIDENCE_RANK[s.evidence] >= floor) : allSections;
       if (!sections.length) { excluded.push(meta.id); continue; }
+      // "Is it still in force?" is answered from the document's own status, so the two can't disagree.
+      if (meta.status === "withdrawn" && meta.withdrawn_on) sections.push({ heading: "Is it still in force?", evidence: meta.evidence, ref: "status of the document", lines: [cleanLine(`The ${(meta.short || meta.title).replace(/^The /, "")} were withdrawn on ${new Date(`${meta.withdrawn_on}T00:00:00Z`).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })} and are no longer in force.`)] });
       if (docs.some((d) => d.id === meta.id)) throw new Error(`${f}: duplicate id ${meta.id}`);
       const ageDays = Math.floor((now - new Date(meta.last_verified + "T00:00:00Z")) / 86400000);
       if (ageDays > STALE_DAYS) warnings.push(`${meta.id}: last verified ${ageDays} days ago (limit ${STALE_DAYS})`);
@@ -146,7 +148,7 @@ export function buildIndex({ includeRestricted = INCLUDE_RESTRICTED, now = new D
         ref: meta.ref || "", issued: meta.issued, updated: meta.updated || "", status: meta.status,
         withdrawnOn: meta.withdrawn_on || "", replacedBy: meta.replaced_by || "",
         url: meta.url || `${SOURCE_BASE}${relative(ROOT, file).split(sep).join("/")}`, products: meta.products, topics: meta.topics,
-        appliesTo: meta.applies_to || [], access: meta.access, owner: meta.owner, region: meta.region,
+        appliesTo: meta.applies_to || [], notProducts: meta.not_products || [], access: meta.access, owner: meta.owner, region: meta.region,
         evidence: meta.evidence, lastVerified: meta.last_verified, sections: sections.length, chunks: 0,
       };
       docs.push(doc);

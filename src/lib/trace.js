@@ -25,7 +25,7 @@ export function startTrace(request) {
   const valid = m && m[1] !== ZERO_TRACE && m[2] !== ZERO_SPAN;
   const traceId = valid ? m[1] : randomHex(16);
   const spanId = randomHex(8);
-  return { traceId, spanId, parentSpanId: valid ? m[2] : null, traceparent: `00-${traceId}-${spanId}-01` };
+  return { traceId, spanId, parentSpanId: valid ? m[2] : null, continued: Boolean(valid), traceparent: `00-${traceId}-${spanId}-01` };
 }
 
 /** A child span inside the same trace (used for each agent step). */

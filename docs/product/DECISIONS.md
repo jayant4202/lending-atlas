@@ -95,3 +95,14 @@ Architecture decision records, short form. Each says what was decided, why, what
 **Decision.** Menu: Ask, Dashboard, How it works. Footer: Sources, legal pages, Status and the version number. No About page, no Version history page, no shelf.
 **Why.** The owner's review. The dashboard is a core feature, and the owner's other sites show only a version number. Release notes stay in the repository.
 **Trade-off.** Sources is one step further away; every answer still opens its source directly.
+
+## D20. Everyday wording is rewritten by rules, in the open (2.2.0, 2027-01-02)
+**Decision.** Word lists turn short forms, slips and common Hindi words into the rulebook's words, and the page shows the question as it was read. Answers stay word for word from the library.
+**Why.** Four of the seven personas were refused for how they wrote, not what they asked.
+**Alternatives.** A language model to rephrase (paid, and generation is off).
+**Trade-off.** The lists need upkeep, and unlisted wording is still refused.
+
+## D21. A refusal doesn't use up the free question (2.2.0)
+**Decision.** The first three refusals in a period are given back (`FREE_REFUSALS_PER_WINDOW`).
+**Why.** With one question a week, a refusal ended the visit with nothing.
+**Trade-off.** Up to three more requests per visitor. They cost nothing, and the per-minute and daily limits still apply.

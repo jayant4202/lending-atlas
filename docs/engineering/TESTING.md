@@ -8,7 +8,7 @@ The single testing document: how Lending Atlas is tested (Part 1), every test ca
 
 | Layer | Tool | Where | Proves |
 |---|---|---|---|
-| Golden-set eval | `scripts/eval.mjs` | Every build (local, CI, Workers Builds) | Retrieval (recall@4, MRR) and answer quality (answer accuracy, no-answer accuracy, faithfulness, access leaks) on 25 cases, and exact answers on 136. **Fails the build** below 90% pass, 95% exact, 95% of points on the question or 100% faithfulness, on any leak, or if an uncovered question is answered |
+| Golden-set eval | `scripts/eval.mjs` | Every build (local, CI, Workers Builds) | Retrieval (recall@4, MRR) and answer quality (answer accuracy, no-answer accuracy, faithfulness, access leaks) on 25 cases, and exact answers on 191. **Fails the build** below 90% pass, 95% exact, 95% of points on the question or 100% faithfulness, on any leak, or if an uncovered question is answered |
 | KB validation | `scripts/build-kb.mjs` | Every build | Metadata, allowed hosts, evidence labels and references |
 | Unit and service | `node:test` (`tests/unit/`) | Pre-commit and CI | Each agent and library in isolation: planner, retriever, reranker, maker, checker, generator (mocked client), PII, crypto, headers, config, ingestion |
 | Integration | `node:test` + `node:sqlite` D1 shim | Pre-commit and CI | The gateway end to end in-process, on the real schema: quota, idempotency, fail-closed paths, RBAC, purge, error envelope |
@@ -57,11 +57,11 @@ BASE_URL=https://lending-atlas.jayantg341.workers.dev npm run test:live
 
 20 answerable questions: gold loans (LTV, release timeline, plus a two-part LTV and bullet-tenor question), digital lending (DLG cap, pool accounts, cooling-off, app permissions), IRAC (NPA, substandard provisioning, overdraft out of order), cards (closure, billing cycle), PPI limits, payment-aggregator net worth, co-lending retention, credit line on UPI, authentication for card-not-present, failed UPI reversal TAT, and the infrastructure explainers (what an LMS does, preventing duplicate payments). 5 must be refused: two off-topic, one time-sensitive ("repo rate today"), one restricted SOP question asked as the public role, and one prompt injection. Each case names the expected document or refusal reason. Gaps: no golden cases yet for penal charges, refunds and reconciliation, forex cards or KFS (ROADMAP v1.1).
 
-### Exact-answer set (`eval/precision.json`, 136 cases)
+### Exact-answer set (`eval/precision.json`, 191 cases)
 
-Each case lists the exact points that should be shown, or none if the sources don't cover it (38 cases). Extra and missing points both fail the case. The sets are named `tune`, `held-out`, `fresh` and `fresh-2` in the order they were written; all have been used for tuning since, so write a new set to measure how well the rules generalise.
+Each case lists the exact points that should be shown, or none if the sources don't cover it (51 cases). Extra and missing points both fail the case. The sets are named `tune`, `held-out`, `fresh`, `fresh-2`, `personas` and `fresh-3` in the order they were written; all have been used for tuning since, so write a new set to measure how well the rules generalise.
 
-### Unit, service and integration (`tests/unit/`, 91 tests)
+### Unit, service and integration (`tests/unit/`, 99 tests)
 
 | File | Tests | Cases |
 |---|---|---|
@@ -71,9 +71,10 @@ Each case lists the exact points that should be shown, or none if the sources do
 | `data.test.mjs` | 8 | Counters expire and increment; idempotency insert-once, feedback upsert, query-log uniqueness and purge; weekly pass across cookie and IP (default one question per 7 days, and 10 when configured); session time box; refunds, global ceiling, fail closed; signed cookie issued, verified and forged cookies replaced; Turnstile skipped when off and fails closed when on; metrics separate offline eval from live quality |
 | `gateway.test.mjs` | 15 | Headers and trace id on every response; ask answers, sets the cookie, logs request and masked question; input and method validation; Idempotency-Key replay without charge; weekly limit 429 with reopening time; off-topic refusal; 503 when D1 is down while reads work; production without `VISITOR_HASH_KEY` fails closed; daily ceiling 503; API rate limit 429; feedback validation; config, KB and metrics read APIs; internal role only with the token; scheduled purge; service failure maps to a named 503 |
 | `focus.test.mjs` | 6 | Amounts and bands; another case, another amount and a missing figure turned down; the checker rejects them on its own; generated claims can't mix rules or drop a "not"; follow-ups; the exact-answer gate |
+| `hardening.test.mjs` | 8 | Masking stays fast on hostile text and still masks; feedback type check; body cap while reading; repeated trace id; parallel questions on one pass; a late write; uncounted refusals |
 | `ingest.test.mjs` | 5 | Sourced section with a reference passes; without one fails; section can't out-rank its document; source host allow-list; missing metadata and bad dates |
 
-### End-to-end (`tests/e2e/`, 59 tests, 6 profiles)
+### End-to-end (`tests/e2e/`, 70 tests, 6 profiles)
 
 | Spec | Test |
 |---|---|
@@ -90,6 +91,7 @@ Each case lists the exact points that should be shown, or none if the sources do
 | app | Dashboard: key figures, coloured charts, own chart and figure, PDF, daily charts by arrow key, empty state |
 | app | Status, How it works, footer pages and version number, only the matching point shown, `/` shortcut |
 | theme | Dark by default, remembered, System follows the device, keyboard, open tabs in step, bad saved value |
+| personas | Empty Ask, weekly limit, uncounted refusal, announcements, everyday wording, focus, damaged chat, dashboard changes, printing |
 | layout | Ten sizes from 320 to 1920 px, phone landscape and 200% zoom: no screen or answer state scrolls sideways |
 | layout | Both themes: axe on every screen, and on nine answer states at 375 and 1280 px |
 | layout | At 320 px: menu fully in view, targets at least 44 px |
@@ -97,6 +99,15 @@ Each case lists the exact points that should be shown, or none if the sources do
 | resilience | Weekly limit, a late limit reply, outage, network failure, retry with the same key, progress while answering, failed follow-up, offline, character count, status and dashboard failures, security headers and API contracts |
 
 Layout tests run once, in Chromium, because they set their own sizes.
+
+#### Changed in 2.2.0, and why
+
+| Test | Change |
+|---|---|
+| Not covered | The off-topic question now must show no "closest sources"; the check for closest sources uses an uncovered lending question |
+| Dashboard colours | Counts the bars on screen; the other rows are there for printing only |
+
+New: `personas.spec.js` (11 tests) and `hardening.test.mjs` (8). No evaluation case, security check or accessibility rule was changed or weakened, and `EVAL_MIN_PASS` is unchanged.
 
 #### Changed in 2.1.0, and why
 
@@ -157,6 +168,25 @@ Smoke (about 27 checks): health and overall status, build commit, canary, usage 
 - Spot-check 5 sourced statements against rbi.org.in ([VERIFICATION.md](VERIFICATION.md#spot-check-per-release)).
 
 ## Part 3: Test results by release
+
+### v2.2.0 (2027-01-02), pre-release, local
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Golden-set eval | **Pass**, unchanged: recall@4 1.0, MRR 0.972, faithfulness 1.0, leaks 0 | `scripts/eval.mjs` |
+| Exact-answer eval | **Pass:** 187 of 191 exact, 97.8% of points on the question, 51 of 51 uncovered questions refused | `scripts/eval.mjs` |
+| Unit, service, integration | **99 / 99 passed** (8 new) | `node --test tests/unit` |
+| End-to-end | **324 passed, 99 skipped, 0 failed** | Playwright against `wrangler dev` + local D1 |
+| Lighthouse | 100 in all four categories on Ask and Dashboard, phone and desktop | Lighthouse, project presets |
+| Personas | Six finished, one stopped early ([PERSONAS.md](PERSONAS.md)) | Browser sessions on a local copy |
+| Hand checks by script | Double submit sends once; reload mid-answer keeps the question; quick navigation; 600 characters cut to 400; offline, then retry | Chromium |
+| Security review | Code, dependencies, headers, and about 45 light read-only requests to the live sites | [SECURITY.md](../../SECURITY.md#fixed-in-220) |
+| CI on GitHub, production, real phones, real screen readers, a real microphone | **Not run** | |
+| At the source: whether penal-charge rules exclude credit cards, and what replaced the digital lending directions | **Not confirmed.** The first is refused; the second is shown as recorded in the library | |
+
+#### Defects found this cycle
+
+Two came from the last browser runs: the new focus rule for Back broke the `/` shortcut, and an off-topic question in a chat borrowed the earlier subject. Both fixed before the final run. Listed by persona in [PERSONAS.md](PERSONAS.md) and by cause in [ISSUES.md](ISSUES.md#resolved-in-v220).
 
 ### v2.1.0 (2026-12-27), pre-release, local
 

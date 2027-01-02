@@ -6,7 +6,7 @@ Lending Atlas answers questions from product managers, engineers, business and d
 
 - **Live demo:** https://lending-atlas.apps.jayantgoswami.com (one free question per visitor per week)
 - **Case study:** https://jayantgoswami.com/case-studies/lending-atlas
-- **Status:** v2.1.0, prototype. Live AI generation is built but **off**. Answers are assembled from sentences in the sources, so they cost nothing and add no claims of their own.
+- **Status:** v2.2.0, prototype. Live AI generation is built but **off**. Answers are assembled from sentences in the sources, so they cost nothing and add no claims of their own.
 
 ## What it does
 
@@ -49,7 +49,7 @@ Details: [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) an
 
 The golden set (25 questions, including 5 that must be refused) runs on every build, and the build fails if quality drops:
 
-| Metric | v2.1.0 |
+| Metric | v2.2.0 |
 |---|---|
 | Retrieval recall@4 | 100% |
 | Retrieval MRR | 0.972 |
@@ -57,8 +57,8 @@ The golden set (25 questions, including 5 that must be refused) runs on every bu
 | No-answer accuracy | 100% |
 | Faithfulness (every point traceable to a source sentence) | 100% |
 | Restricted-document leaks | 0 |
-| Exactly the right points, 136 further questions | 99% (77% at first attempt on unseen ones) |
-| Uncovered questions refused, of 38 | 100% |
+| Exactly the right points, 191 further questions | 98% (63% at first attempt on 19 unseen ones) |
+| Uncovered questions refused, of 51 | 100% |
 | Answer latency in-process (p95) | about 2 ms |
 
 How prompts and answers are scored: [docs/product/PROMPT-EVALUATION.md](docs/product/PROMPT-EVALUATION.md).

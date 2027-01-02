@@ -4,6 +4,35 @@ All notable changes to Lending Atlas. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [2.2.0] - 2027-01-02
+
+A security review and seven test personas, from a first-time phone user to a security researcher, and the fixes for what they found. No data migration, secret or paid service.
+
+### Added
+- **Everyday wording:** short forms, lakh and thousand amounts ("3L", "35k"), one-letter slips and common Hindi words in English letters are put into the rulebook's words before the search (`src/lib/plain.js`, lists in `kb/ontology.json`). The page shows how the question was read.
+- Questions about two amounts ("₹2 lakh and ₹7 lakh") get an answer for each.
+- A "Short forms" line under an answer, "Go back to your last answer", and "Skip to the question box".
+- "Is it still in force?" for withdrawn documents.
+- Config `FREE_REFUSALS_PER_WINDOW`.
+- 55 exact-answer questions, 8 unit tests and 11 browser tests. [PERSONAS.md](docs/engineering/PERSONAS.md).
+
+### Changed
+- **A question the sources don't cover no longer uses up the free question** (the first 3 in a period). Off-topic questions still count.
+- A withdrawn rule is no longer mixed with current ones unless it answers as directly.
+- "Strong match" is shown only when a point states everything that was asked.
+- Nothing is offered as "closest" to a question about something else.
+- The share of helpful ratings is shown from 10 ratings. Dashboard figures are always fresh, and printing shows every row.
+
+### Fixed
+- **Security:** five fixes to input handling, limits and logging, and one to how limits are counted ([SECURITY.md](SECURITY.md#fixed-in-220)).
+- Screen readers heard only the first point, and not that a rule is withdrawn.
+- Keyboard focus was lost after deleting a chat or a chart and on Back, and controls could hide behind the question box.
+- Ask with nothing typed, or at the limit, gave no reason.
+- A damaged saved chat could stop the page.
+- An off-topic question in a chat was treated as part of the earlier topic.
+- An example question led to a withdrawn rule.
+- The "100 ms" label on the answer-time chart was cut off.
+
 ## [2.1.0] - 2026-12-27
 
 Shows only the points that answer the question, and rebuilds the navigation, layout and dashboard. No data migration, secret or paid service.

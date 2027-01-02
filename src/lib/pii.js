@@ -59,7 +59,7 @@ const AADHAAR = /(?<![\w])\d{4}[\s-]?\d{4}[\s-]?\d{4}(?![\w])/g;
 // Card numbers: 13–19 digits, optionally grouped by spaces or dashes.
 const CARD = /(?<![\w])(?:\d[\s-]?){12,18}\d(?![\w])/g;
 // Bank account numbers following an explicit label ("a/c", "account no").
-const ACCOUNT = /\b(a\/c|acct|account)(\s*(?:no\.?|number|#)?\s*[:\-]?\s*)\d{6,18}\b/gi;
+const ACCOUNT = /\b(a\/c|acct|account)(\s*(?:(?:no\.?|number|#)\s*)?(?:[:\-]\s*)?)\d{6,18}\b/gi;
 const UPI_ID = /\b[A-Za-z0-9._-]{2,64}@(?:ok)?[A-Za-z]{2,32}\b/g;
 // Emails are found by a linear scan from each "@" (see redactEmails), not by one free-floating regex:
 // /[A-Za-z0-9._%+-]+@…/g retries the unbounded local part from every start position, which is

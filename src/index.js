@@ -6,7 +6,7 @@
 import { loadConfig, publicConfig } from "./config.js";
 import { makeRepo } from "./db/repo.js";
 import { json, problem, readJson, securityHeaders, withHeaders, isSameOrigin } from "./lib/http.js";
-import { startTrace, requestFields, log } from "./lib/trace.js";
+import { startTrace, requestFields, randomHex, log } from "./lib/trace.js";
 import { redactPII, encryptPII, loadKeyring } from "./lib/pii.js";
 import { sha256Hex } from "./lib/pii-helpers.js";
 import { normalize } from "./lib/text.js";
@@ -171,7 +171,7 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     case "metrics": {
       if (!allow("GET")) break;
       const days = Math.min(90, Math.max(1, Number.parseInt(url.searchParams.get("days") || "7", 10) || 7));
-      return json(await buildMetrics({ repo, kb: KB, evalResult: EVAL, days, db: cfg.corpusEnabled && repo.available ? env.DB : null }), 200, { "cache-control": "private, max-age=30" });
+      return json(await buildMetrics({ repo, kb: KB, evalResult: EVAL, days, db: cfg.corpusEnabled && repo.available ? env.DB : null }), 200, { "cache-control": "private, no-cache" });
     }
 
     case "ask":
@@ -184,7 +184,7 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
       const body = await readJson(request, 1024);
       if (!body.ok) return body.response;
       const { traceId, rating, reason } = body.value;
-      if (!TRACE_ID.test(String(traceId)) || !["up", "down"].includes(rating) || (reason != null && !REASONS.has(reason))) {
+      if (typeof traceId !== "string" || !TRACE_ID.test(traceId) || !["up", "down"].includes(rating) || (reason != null && !REASONS.has(reason))) {
         return problem(400, "bad_feedback", "Feedback needs an answer reference, a rating of up or down, and an optional listed reason.");
       }
       if (!repo.available) return problem(503, "storage_unavailable", "Feedback can't be saved right now.");
@@ -293,15 +293,25 @@ async function ask(request, url, env, ctx, cfg, repo, trace, state, makeBus) {
     }
   }
 
+  // The sources didn't cover it: the visitor keeps the question, up to a limit. Off-topic questions still count.
+  let uncounted = false;
+  if (answer.status === "no_answer" && ["not_in_kb", "low_confidence"].includes(answer.reason)) {
+    const back = await quota.forgive({ subjects });
+    if (back) { usage = back; uncounted = true; }
+  }
+
   const latency = Date.now() - started;
-  const payload = { ...answer, traceId: trace.traceId, cached: cacheHit, latencyMs: latency, usage };
+  // The answer's own reference is made here when the trace id came from the caller: a repeated id must not hide a
+  // question from the log. The log line below ties the two together.
+  const ref = trace.continued ? randomHex(16) : trace.traceId;
+  const payload = { ...answer, traceId: ref, cached: cacheHit, latencyMs: latency, usage, uncounted };
   const text = JSON.stringify(payload);
 
   if (repo.available) {
     if (idemKey) ctx.waitUntil(repo.putIdempotent(idemKey, subjects[0], 200, text).catch(() => {}));
-    if (cfg.queryLogEnabled) ctx.waitUntil(logQuery({ env, cfg, repo, trace, state, q, answer, latency, cacheHit }));
+    if (cfg.queryLogEnabled) ctx.waitUntil(logQuery({ env, cfg, repo, ref, state, q, answer, latency, cacheHit }));
   }
-  log("info", "answer", { trace_id: trace.traceId, status: answer.status, reason: answer.reason, citations: answer.citations?.length || 0, cache_hit: cacheHit, latency_ms: latency, mode: answer.mode });
+  log("info", "answer", { trace_id: trace.traceId, answer_ref: ref, status: answer.status, reason: answer.reason, citations: answer.citations?.length || 0, cache_hit: cacheHit, latency_ms: latency, mode: answer.mode });
   return new Response(text, { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
 
@@ -317,7 +327,7 @@ async function reserveGeneration(repo, cfg) {
   }
 }
 
-async function logQuery({ env, cfg, repo, trace, state, q, answer, latency, cacheHit }) {
+async function logQuery({ env, cfg, repo, ref, state, q, answer, latency, cacheHit }) {
   try {
     let enc = null;
     if (cfg.queryStoreEncrypted && env.PII_KEYRING) {
@@ -325,7 +335,7 @@ async function logQuery({ env, cfg, repo, trace, state, q, answer, latency, cach
     }
     const sections = answer.sections || [];
     await repo.logQuery({
-      trace_id: trace.traceId, visitor_hash: state.visitor, traffic: state.traffic, query_masked: (answer.query || redactPII(q)).slice(0, cfg.maxQueryChars), query_enc: enc,
+      trace_id: ref, visitor_hash: state.visitor, traffic: state.traffic, query_masked: (answer.query || redactPII(q)).slice(0, cfg.maxQueryChars), query_enc: enc,
       query_hash: await sha256Hex(normalize(answer.query || "")), status: answer.status, reason: answer.reason || null,
       confidence: sections.length ? Math.max(...sections.map((s) => s.confidence?.score || 0)) : 0,
       sub_questions: sections.length || 1, bullets: sections.reduce((a, s) => a + s.bullets.length, 0), citations: answer.citations?.length || 0,

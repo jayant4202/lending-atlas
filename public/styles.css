@@ -136,6 +136,9 @@ select, input:not([type="search"]) { width: 100%; min-height: 2.875rem; padding:
 .tries { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s4); }
 .tries .btn { font-weight: 500; text-align: left; }
 
+.resume { margin-top: var(--s3); text-align: center; }
+.spent #q-note { color: var(--warn); font-size: var(--t-m); font-weight: 600; }
+
 /* the thread */
 .thread { display: grid; gap: var(--s6); padding-top: var(--s5); }
 .asked { font-size: var(--t-l); line-height: 1.35; font-weight: 600; color: var(--muted); }
@@ -216,6 +219,7 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 }
 @media (min-width: 62rem) and (min-height: 44rem) {
   /* the box stays in reach while reading a long answer; the strip under it hides the text that scrolls past */
+  html:has(.talking) { scroll-padding-bottom: 12rem; } /* a control reached with Tab never hides behind the question box */
   .talking .box { position: sticky; bottom: 1rem; z-index: 20; box-shadow: 0 0 0 1rem var(--bg); clip-path: inset(-1rem -.5rem -1rem -.5rem); }
 }
 @media (min-width: 80rem) {
@@ -228,6 +232,7 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
   .talking .rail { margin-top: var(--s4); }
   .has-rail[data-view="ask"] #chats-open { display: none; }
   .has-rail { --max: 88rem; }
+  .has-rail .resume { display: none; } /* the list of chats is beside the box */
 }
 
 /* ---------- the other screens ---------- */
@@ -285,12 +290,12 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .bar1 i { height: 100%; border-radius: .1875rem; }
 .ringall { fill: none; stroke: var(--c); stroke-width: 12; }
 .area { fill: var(--c); opacity: .16; }
-.ring { display: grid; grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr); gap: var(--s4) var(--s5); align-items: center; }
+.ring { display: grid; grid-template-columns: minmax(6rem, 2fr) minmax(0, 3fr); gap: var(--s4) var(--s5); align-items: center; }
 .ring svg { display: block; width: 100%; font: 700 1.25rem var(--font); }
 .ring text { fill: var(--text); text-anchor: middle; }
 .ring .unit { fill: var(--muted); font: 500 .75rem var(--font); }
 .keys { display: grid; gap: var(--s2); font-size: var(--t-s); line-height: 1.4; }
-.keys li { display: grid; grid-template-columns: .75rem 1fr auto; gap: var(--s2); align-items: baseline; }
+.keys li { display: grid; grid-template-columns: .75rem minmax(0, 1fr) auto; gap: var(--s2); align-items: baseline; }
 .keys b { white-space: nowrap; }
 .keys i { width: .75rem; height: .75rem; border-radius: .1875rem; }
 .plot { position: relative; touch-action: pan-y; }
@@ -304,6 +309,7 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .sw { background: var(--c); }
 rect.sw, path.sw, circle.sw { fill: var(--c); background: none; }
 .tip { position: absolute; top: 0; left: 0; padding: .25rem .625rem; border-radius: .375rem; background: var(--text); color: var(--bg); font-size: var(--t-s); white-space: nowrap; pointer-events: none; }
+.bars .more { display: none; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--s4); }
 .legend i { display: inline-block; width: .75rem; height: .75rem; margin-right: .5rem; border-radius: .1875rem; }
 table { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
@@ -366,7 +372,8 @@ thead th { color: var(--muted); }
     color-scheme: light;
     --bg: #fff; --surface: #fff; --surface-2: #fff; --surface-3: #eee; --text: #000; --muted: #444; --warn: #7a4b00; --ok: #17633a; --accent: #0b5c99; --line: #ccc; --rest: #74828f; --c1: #2a78d6; --c2: #0f8a5f; --c3: #b36b00; --c4: #4a3aa7; --c5: #c93534; --c6: #0b7f93; --c7: #c2447a; --c8: #5d6b78; --paper: #fff;
   }
-  .top, .foot, .env, .box, .rate, .rail, .find, .tools-row, .remove, .builder, .printing details { display: none !important; }
+  .top, .foot, .env, .box, .rate, .rail, .find, .tools-row, .remove, .builder, .rest, .printing details { display: none !important; }
+  .bars .more { display: grid; }
   body { padding: 0; }
   .reader { position: static; max-height: none; }
   .print-only { display: block; }

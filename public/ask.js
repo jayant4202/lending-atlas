@@ -3,12 +3,12 @@
 // question as the server masked it, and the checked answer. A follow-up sends the last few questions of its chat;
 // the server uses them only to widen the search, and still checks every point against the cited sources.
 import { $, $$, CFG, announce, api, calm, day, el, errorCard, icon, plural, rid, store, time, touch, wide } from "./ui.js";
-import { answerNode, hint, showFirstSource } from "./answer.js";
+import { answerNode, hint, showFirstSource, spoken } from "./answer.js";
 
 const box = $("#q"), form = $("#ask-form"), askBtn = $("#ask-btn"), mic = $("#mic"), note = $("#q-note"), thread = $("#thread"), dialog = $("#chats"), rail = $("#rail");
 const KEY = "la-chats", DRAFT = "la-draft";
 const MAX_BYTES = 1_500_000; // well under the browser's ~5 MB
-const FIRST = box.placeholder, NEXT = "Ask a follow-up, for example: what about NBFCs?";
+const FIRST = box.placeholder, NEXT = "Ask a follow-up, or something new";
 const limits = () => ({ maxChats: CFG.chat?.maxChats ?? 20, maxTurns: CFG.chat?.maxTurns ?? 30, contextTurns: CFG.chat?.contextTurns ?? 3 });
 
 let chats = load();
@@ -21,7 +21,7 @@ let quota = null;
 function load() {
   const v = store.get(KEY, null);
   if (!v || v.v !== 1 || !Array.isArray(v.chats)) return { v: 1, active: null, chats: [] };
-  const ok = (t) => t && t.a && Array.isArray(t.a.sections) && Array.isArray(t.a.citations);
+  const ok = (t) => t && t.a && Array.isArray(t.a.sections) && t.a.sections.every((s) => s && Array.isArray(s.bullets)) && Array.isArray(t.a.citations);
   // Empty chats that were never named were only placeholders in earlier versions.
   v.chats = v.chats.filter((c) => c && typeof c.id === "string" && Array.isArray(c.turns)).map((c) => ({ ...c, title: String(c.title || "Chat").slice(0, 60), turns: c.turns.filter(ok) })).filter((c) => c.turns.length || c.named);
   return v;
@@ -49,6 +49,7 @@ function openChat(c) {
   chat = c;
   dialog.close();
   if (location.hash !== "#ask") location.hash = "ask"; else { draw(); scrollTo(0, 0); }
+  setTimeout(() => $(".asked", thread)?.focus({ preventScroll: true })); // after the screen has changed
 }
 function newChat() {
   if (busy) return;
@@ -72,6 +73,7 @@ function draw() {
     if (talking) showFirstSource(thread.lastElementChild, chat.turns.at(-1).a);
   }
   thread.hidden = !talking;
+  $("#resume").hidden = talking || !chats.chats.some((c) => c.turns.length);
   showReader();
   drawChats();
 }
@@ -101,7 +103,7 @@ function chatList() {
   return [
     el("div", { class: "row head" }, el("h2", { text: "Chats" }), el("button", { type: "button", class: "btn", onclick: newChat }, icon("plus"), "New chat")),
     chats.chats.length ? el("ul", {}, ...chats.chats.map(row)) : el("p", { text: "Your questions and answers are saved here." }),
-    el("p", { class: "muted small", text: "Kept in this browser only, with personal details removed." }),
+    el("p", { class: "muted small", text: `The latest ${limits().maxChats} chats are kept, in this browser only, with personal details removed.` }),
   ];
 }
 function drawChats() {
@@ -118,10 +120,14 @@ function remove(c) {
   drawn = null;
   save();
   draw();
+  const list = dialog.open ? dialog : rail; // the button that was pressed is gone
+  (list.querySelector("[aria-current=true]") || (chats.chats.length && list.querySelector(".head .btn")) || box).focus();
   announce("Chat deleted.");
 }
 $("#chats-open").addEventListener("click", () => { $("#chats-body").replaceChildren(...chatList()); dialog.showModal(); });
 $("#chats-close").addEventListener("click", () => dialog.close());
+$("#resume").addEventListener("click", () => openChat(find(chats.active) || chats.chats[0]));
+addEventListener("hashchange", () => dialog.close()); // Back leaves the list as well as the screen
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
 // Another tab changed the chats: use its version.
 window.addEventListener("storage", (e) => { if (e.key === KEY && !busy) { const id = chat?.id; chats = load(); chat = id ? find(id) : null; drawn = null; draw(); } });
@@ -150,6 +156,7 @@ async function send(q, key = rid(), retry = null) {
   const context = into.turns.slice(-limits().contextTurns).map((t) => ({ q: t.cq || t.q }));
   try {
     const { usage, ...a } = await api("/api/ask", { method: "POST", body: { q, turnstileToken, context }, headers: { "idempotency-key": key } });
+    if (usage?.state === "used") a.noneLeft = true;
     const t = { q: a.query || q, cq: a.contextQuery || a.query || q, a, at: Date.now() };
     into.turns.push(t);
     into.updated = Date.now();
@@ -166,7 +173,7 @@ async function send(q, key = rid(), retry = null) {
     showFirstSource(node, a);
     node.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
     keepDraft();
-    announce(a.status === "no_answer" ? `Not covered. ${$(".none", node).textContent}` : `Answer ready. ${$(".pt p", node).textContent}`);
+    announce(spoken(a));
     // Typing goes straight on in the box; on touch screens reading comes first.
     if (!touch.matches && document.activeElement === document.body) box.focus({ preventScroll: true });
   } catch (err) {
@@ -186,7 +193,12 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (listening) stopVoice("");
   const q = box.value.trim();
-  if (q) send(q);
+  if (q && !busy && !blocked()) return void send(q);
+  // Enter never does nothing: it says why.
+  const why = busy ? "Still working on your last question." : blocked() ? left() : "Type your question first.";
+  if (!blocked()) { voiceNote = why; say(); }
+  announce(why);
+  box.focus();
 });
 box.addEventListener("input", () => { keepDraft(); say(); });
 box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
@@ -203,9 +215,10 @@ function setBtn() { askBtn.disabled = busy || blocked(); }
 
 // ---------- the one line under the box: voice, offline, length or what's left ----------
 let voiceNote = "";
+const talkingLimit = () => Boolean($(".failed", thread)); // the card above already says it
 function left() {
   if (!quota?.enabled) return "";
-  if (quota.state === "used") return `Your next free question opens on ${day(quota.nextSessionAt)}`;
+  if (quota.state === "used") return `${talkingLimit() ? "" : `You've used this week's free ${quota.questionsPerSession === 1 ? "question" : "questions"}. `}Your next free question opens on ${day(quota.nextSessionAt)}`;
   if (quota.state === "unknown") return "Your free questions can't be checked right now";
   const n = quota.questionsLeft ?? quota.questionsPerSession;
   return quota.state === "in_session" && quota.sessionEndsAt ? `${plural(n, "free question")} left, until ${time(quota.sessionEndsAt)}` : `${plural(n, "free question")} left this week`;
@@ -215,7 +228,13 @@ function say() {
   const text = voiceNote || (navigator.onLine === false ? "You're offline. Your question is kept here until you're back." : room <= CFG.maxQueryChars / 5 ? `${plural(room, "character")} left` : left());
   if (note.textContent !== text) note.textContent = text;
 }
-function setQuota(q) { quota = q; setBtn(); say(); }
+function setQuota(q) {
+  quota = q;
+  setBtn();
+  say();
+  form.classList.toggle("spent", blocked());
+  for (const b of $$("#tries button")) b.disabled = blocked();
+}
 // A slow reply must not overwrite a newer figure that came with an answer or a limit notice.
 async function loadQuota() { const known = quota; try { const q = await api("/api/quota"); if (quota === known) setQuota(q); } catch { /* the line stays empty; asking still works */ } note.dataset.ready = "1"; }
 for (const e of ["online", "offline"]) window.addEventListener(e, say);

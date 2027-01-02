@@ -143,6 +143,7 @@ Plain variables live in `wrangler.jsonc` → `vars` (production values) or `.dev
 | `SESSIONS_PER_WINDOW` | 1 | 1–50 | 1 | Sessions per visitor per window |
 | `QUOTA_WINDOW_DAYS` | 7 | 1–31 | 7 | "Once a week" |
 | `QUESTIONS_PER_SESSION` | 1 | 1–1000 | **1** | One free question per visitor per window (was 10 before 1.1.0). The UI copy adapts: "Your free question this week is ready" when 1, "N questions" otherwise |
+| `FREE_REFUSALS_PER_WINDOW` | 3 | 0–20 | 3 | Questions the sources don't cover that aren't counted, per visitor per window. Off-topic questions always count. 0 counts every question |
 | `SESSION_MINUTES` | 30 | 5–1440 | 30 | A session ends at this time or when its questions run out |
 | `QUESTIONS_PER_DAY_GLOBAL` | 5000 | 0–1,000,000 | 5000 | Site-wide ceiling. 0 pauses questions |
 | `API_REQUESTS_PER_VISITOR_PER_MINUTE` | 60 | 5–10000 | 60 | All `/api/*` calls |

@@ -6,6 +6,7 @@ Every request is traceable from the browser to the stored record. Logging is str
 
 - The gateway accepts an incoming `traceparent` or starts a new trace (`src/lib/trace.js`). Every response returns `traceparent` and `x-trace-id`.
 - Each service call on the bus is a child span. The orchestrator returns the spans as `steps` (agent, step, ms, ok), shown under the answer as *How this answer was made* and recorded in Workers traces.
+- Each answer has its own reference (`answer_ref` in the log, `query_log.trace_id` in the database). It equals the trace id unless the caller sent a `traceparent`; then it is new, so a repeated header can't hide a question.
 - The reference id shown with any error is the trace id, so a visitor's report leads straight to the log line.
 
 ## Platform logs and traces
@@ -18,7 +19,7 @@ One JSON line per event: `{ts, level, event, ...fields}`. Fields pass through `r
 
 | Event | Level | Fields |
 |---|---|---|
-| `answer` | info | trace_id, status, reason, citations, cache_hit, latency_ms, mode |
+| `answer` | info | trace_id, answer_ref, status, reason, citations, cache_hit, latency_ms, mode |
 | `feedback` | info | trace_id, answer_trace, rating, reason |
 | `request_log_failed`, `query_log_failed` | warn | message |
 | `unhandled` | error | trace_id, code, message (PII-masked), first 400 characters of the stack |

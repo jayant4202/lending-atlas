@@ -240,9 +240,21 @@
     "back out": [
       "cooling off",
       "exit"
+    ],
+    "decides": [
+      "determined"
+    ],
+    "decide": [
+      "determined"
+    ],
+    "decided": [
+      "determined"
+    ],
+    "sets": [
+      "determined"
     ]
   },
-  "domain_terms": [
+  "domain_terms": ["sarfaesi", "auction", 
     "loan",
     "credit",
     "card",
@@ -394,7 +406,7 @@
     "model",
     "algorithm"
   ],
-  "_cases": "Used by src/services/focus.js to decide whether a sentence answers the question asked. `cases`: things a rule can be about. If a question names one, only text about that one may be shown. scope: `required` = the text, its heading or its document must name it; `if-named` = only a sentence that names a different one is refused; `first` = the sentence is about the one it names first. List things the library does NOT cover too, so they are refused. `parents`: a rule about the parent also covers the member (a home loan is a term loan). `axis`: a follow-up that names one set on an axis replaces what was kept from the others on it.",
+  "_cases": "Used by src/services/focus.js to decide whether a sentence answers the question asked. `cases`: things a rule can be about. If a question names one, only text about that one may be shown. scope: `required` = the text, its heading or its document must name it; `if-named` = only a sentence that names a different one is refused; `first` = the sentence is about the one it names first. List things the library does NOT cover too, so they are refused. `parents`: a rule about the parent also covers the member (a home loan is a term loan). `axis`: a follow-up that names one set on an axis replaces what was kept from the others on it. `carry: false`: a follow-up about something new doesn't keep it from the question before.",
   "cases": {
     "product": {
       "scope": "required",
@@ -412,7 +424,8 @@
           "home loan",
           "housing loan",
           "home finance",
-          "mortgage"
+          "mortgage",
+          "house loan"
         ],
         "vehicle-loan": [
           "car loan",
@@ -449,7 +462,10 @@
         "msme-loan": [
           "msme loan",
           "micro enterprise",
-          "small enterprise"
+          "small enterprise",
+          "small and micro enterprise",
+          "micro and small enterprise",
+          "sme"
         ],
         "consumer-credit": [
           "consumer credit",
@@ -514,7 +530,8 @@
         "education-loan": "term-loan",
         "property-loan": "term-loan",
         "business-loan": "term-loan",
-        "consumer-credit": "term-loan"
+        "consumer-credit": "term-loan",
+        "gold-loan": "term-loan"
       }
     },
     "rail": {
@@ -594,7 +611,7 @@
     "wallet-kind": {
       "scope": "required",
       "members": {
-        "small": [
+        "small": ["without full kyc", "no full kyc", "without kyc", "no kyc", "not full kyc", 
           "small ppi",
           "small wallet",
           "small prepaid",
@@ -712,7 +729,8 @@
           "collect repayment",
           "collect"
         ]
-      }
+      },
+      "carry": false
     },
     "arrangement": {
       "scope": "required",
@@ -751,9 +769,17 @@
       "ltv",
       "loan to value",
       "can i borrow",
-      "borrow against"
+      "borrow against",
+      "can i get on my gold",
+      "can i get on gold",
+      "can i get for my gold",
+      "loan can i get",
+      "loan will i get",
+      "how much loan",
+      "how much gold loan",
+      "money can i get"
     ],
-    "reversal": [
+    "reversal": ["did not give cash", "didn't give cash", "cash did not come", "cash not received", "no cash came", 
       "reversal",
       "reversed",
       "reverse",
@@ -774,7 +800,7 @@
       "what do i get",
       "pay me"
     ],
-    "penal-charges": [
+    "penal-charges": ["emi late", "late emi", "miss an emi", "miss my emi", "missed emi", "missed an emi", 
       "penal charge",
       "penal interest",
       "late fee",
@@ -841,7 +867,10 @@
       "gets back",
       "hand back",
       "handed back",
-      "get my gold"
+      "get my gold",
+      "gold back",
+      "ornaments back",
+      "jewellery back"
     ],
     "authorisation": [
       "authorisation",
@@ -879,7 +908,11 @@
       "capitalised",
       "capitalize",
       "capitalized",
-      "compounded"
+      "compounded",
+      "added to the loan",
+      "added to the principal",
+      "added to principal",
+      "interest on penal"
     ],
     "upgrade": [
       "upgrade",
@@ -925,7 +958,7 @@
       "prepay",
       "preclosure"
     ],
-    "npa": [
+    "npa": ["called bad", "called a bad loan", 
       "npa",
       "non performing",
       "bad loan",
@@ -941,7 +974,7 @@
     "invoke": [
       "invoke"
     ],
-    "unsolicited": [
+    "unsolicited": ["without asking", "without my asking", "without applying", "did not ask for", "didn't ask for", "not asked for", "never asked for", 
       "unsolicited"
     ],
     "bureau": [
@@ -1004,10 +1037,51 @@
       "complaint",
       "grievance",
       "complain"
+    ],
+    "forfeit": [
+      "keep my gold",
+      "keep the gold",
+      "keep my jewellery",
+      "keep my ornaments",
+      "sell my gold",
+      "sell the gold"
+    ],
+    "market-price": [
+      "gold rate",
+      "gold price",
+      "rate of gold",
+      "price of gold",
+      "silver rate",
+      "silver price"
+    ],
+    "status": [
+      "in force",
+      "still valid",
+      "withdrawn",
+      "repealed",
+      "superseded",
+      "replaced"
+    ],
+    "effective-date": [
+      "compliance date",
+      "comply by",
+      "effective date",
+      "be in place",
+      "required by",
+      "no later than",
+      "came into force",
+      "come into force",
+      "take effect"
+    ],
+    "interest-free": [
+      "without interest",
+      "interest free",
+      "zero interest",
+      "no interest"
     ]
   },
   "_filler": "Words that carry no meaning of their own in a question.",
-  "filler": [
+  "filler": ["simple", "simply", "word", "called", "cut", 
     "day",
     "days",
     "time",
@@ -1295,6 +1369,216 @@
     "jeweller",
     "classed",
     "counted",
-    "worth"
+    "worth",
+    "repaid",
+    "repay",
+    "thousand",
+    "anyone",
+    "compare",
+    "compared",
+    "comparison",
+    "comparing",
+    "versus",
+    "vs",
+    "difference",
+    "place",
+    "old",
+    "debts"
+  ],
+  "plain": {
+    "_comment": "Everyday wording turned into the rulebook's words before search (src/lib/plain.js). `short` always applies. `hindi` applies only when the question has a word from `hindi_only`; words in `hindi_drop` are then left out.",
+    "short": {
+      "max": "maximum",
+      "min": "minimum",
+      "lac": "lakh",
+      "lacs": "lakh",
+      "lakhs": "lakh",
+      "hazar": "thousand",
+      "hazaar": "thousand",
+      "acct": "account",
+      "a/c": "account",
+      "pct": "percent",
+      "comp": "compensation",
+      "maximum grams": "maximum weight",
+      "max grams": "maximum weight",
+      "how many grams": "maximum weight",
+      "without penalty": "for a fee",
+      "without a penalty": "for a fee",
+      "without any penalty": "for a fee",
+      "charge anything": "charge a fee",
+      "hold repayments": "collect repayments",
+      "hold the repayments": "collect repayments",
+      "take repayments": "collect repayments",
+      "take money in its account": "collect repayments in its account",
+      "gld": "gold",
+      "lon": "loan",
+      "lone": "loan",
+      "wat": "what"
+    },
+    "hindi": {
+      "kitna milega": "how much can i borrow",
+      "kitna loan milega": "how much loan can i borrow",
+      "kitne din": "how many days",
+      "kitna din": "how many days",
+      "kitne dino": "how many days",
+      "kitna time": "how long",
+      "kitna": "how much",
+      "kitni": "how much",
+      "kitne": "how many",
+      "kab tak": "how long",
+      "kab": "when",
+      "matlab": "what is",
+      "kya hai": "what is",
+      "kaun": "who",
+      "band karna": "closure",
+      "band karne": "closure",
+      "band kare": "closure",
+      "band kar": "closure",
+      "band nahi": "not closed",
+      "band": "closure",
+      "wapas": "return",
+      "wapsi": "return",
+      "sona": "gold",
+      "sone": "gold",
+      "chandi": "silver",
+      "paisa": "money",
+      "paise": "money",
+      "byaj": "interest",
+      "karz": "loan",
+      "jurmana": "penalty",
+      "baad": "after",
+      "pehle": "before",
+      "nahi": "not",
+      "aur": "and",
+      "din": "days",
+      "mahine": "months",
+      "saal": "years"
+    },
+    "hindi_only": [
+      "kitna",
+      "kitni",
+      "kitne",
+      "kab",
+      "kya",
+      "kaun",
+      "hai",
+      "hain",
+      "hota",
+      "hoti",
+      "hote",
+      "milega",
+      "milta",
+      "milegi",
+      "matlab",
+      "karna",
+      "karne",
+      "karu",
+      "sakta",
+      "sakte",
+      "sakti",
+      "chahiye",
+      "wapas",
+      "wapsi",
+      "nahi",
+      "byaj",
+      "karz",
+      "jurmana",
+      "baad"
+    ],
+    "hindi_drop": ["lagta", "lagti", "lagega", "lagegi", 
+      "hai",
+      "hain",
+      "hota",
+      "hoti",
+      "hote",
+      "ho",
+      "ka",
+      "ke",
+      "ki",
+      "ko",
+      "pe",
+      "par",
+      "me",
+      "mein",
+      "main",
+      "se",
+      "kya",
+      "karna",
+      "karne",
+      "karu",
+      "kiya",
+      "kar",
+      "kare",
+      "liye",
+      "milega",
+      "milta",
+      "milegi",
+      "sakta",
+      "sakte",
+      "sakti",
+      "chahiye",
+      "toh",
+      "to",
+      "bhi",
+      "agar",
+      "hua",
+      "rha",
+      "raha",
+      "ye",
+      "yeh",
+      "wo",
+      "woh",
+      "mera",
+      "meri",
+      "mere"
+    ],
+    "_spelling": "Words worth correcting when a visitor misspells them. A word is changed only if the library doesn't use it and it is one slip away from a word here.",
+    "spelling": [
+      "account",
+      "balance",
+      "borrow",
+      "borrower",
+      "charges",
+      "closure",
+      "collateral",
+      "compensation",
+      "complaint",
+      "credit",
+      "customer",
+      "disbursal",
+      "guarantee",
+      "interest",
+      "jewellery",
+      "jewelry",
+      "lender",
+      "lending",
+      "limit",
+      "loans",
+      "maximum",
+      "merchant",
+      "minimum",
+      "money",
+      "mortgage",
+      "ornaments",
+      "overdraft",
+      "payment",
+      "penalty",
+      "processing",
+      "provision",
+      "refund",
+      "release",
+      "repayment",
+      "reversal",
+      "settlement",
+      "transaction",
+      "transfer",
+      "wallet",
+      "withdrawal"
+    ]
+  },
+  "_lead": "When a question names several things, the one in `lead` is what it is really asking for (“gold returned late, what is the penalty?” asks for the penalty).",
+  "lead": [
+    "compensation",
+    "effective-date"
   ]
 }

@@ -9,6 +9,7 @@ For engineers who maintain, extend or review Lending Atlas. Start with [ARCHITEC
 | [RETRIEVAL.md](RETRIEVAL.md) | Ingestion, chunking, metadata, hybrid BM25 + vector search, RRF, query rewriting and expansion, reranking |
 | [SECURITY-LAYERS.md](SECURITY-LAYERS.md) | Defence in depth from the browser to the database |
 | [ERROR-HANDLING.md](ERROR-HANDLING.md) | Error envelope, every error code, fallbacks, timeouts and what the visitor sees |
+| [PERSONAS.md](PERSONAS.md) | Who the app is tried as, how they behave and what they found |
 | [TEST-EVIDENCE.md](TEST-EVIDENCE.md) | Which test proves which engineering claim, with results |
 | [SETUP.md](SETUP.md) | Local setup, every configuration variable, first deploy |
 | [OPERATIONS.md](OPERATIONS.md) | Deploys, releases, incidents, kill switches |

@@ -19,7 +19,7 @@ export function makeComposerService(kb) {
         c.lines.forEach((text, li) => {
           if (exclude.has(`${r.idx}:${li}`)) return;
           const j = focus.judge(asked, { line: text, heading: c.heading, doc });
-          if (j.ok) fits.push({ j, text, chunkIdx: r.idx, lineIdx: li, evidence: c.evidence, score: Number(j.score.toFixed(3)), rank });
+          if (j.ok) fits.push({ j, old: doc.status !== "in-force", text, chunkIdx: r.idx, lineIdx: li, evidence: c.evidence, score: Number(j.score.toFixed(3)), rank });
         });
       });
       if (!fits.length) return { bullets: [] };
@@ -27,11 +27,14 @@ export function makeComposerService(kb) {
       const direct = fits.some((f) => f.j.named);
       for (const k of direct ? ["band", "named", "main"] : ["band", "kin", "rest", "main"]) if (fits.some((f) => f.j[k])) fits = fits.filter((f) => f.j[k]);
       const best = Math.max(...fits.map((f) => f.score));
-      const keep = fits.filter((f) => f.score >= best * closeness).sort((a, b) => b.score - a.score || a.rank - b.rank || a.lineIdx - b.lineIdx).slice(0, maxBullets);
+      const near = fits.filter((f) => f.score >= best * closeness);
+      // A rule no longer in force is shown, with a warning, only when it answers as well as those that are, under a heading about the thing asked.
+      const current = Math.max(0, ...near.filter((f) => !f.old).map((f) => f.score));
+      const keep = near.filter((f) => !f.old || !current || (f.score >= current && f.j.about)).sort((a, b) => b.score - a.score || a.rank - b.rank || a.lineIdx - b.lineIdx).slice(0, maxBullets);
       const first = new Map(); // passages in order of their best sentence, sentences in the source's own order
       for (const f of keep) if (!first.has(f.chunkIdx)) first.set(f.chunkIdx, first.size);
       keep.sort((a, b) => first.get(a.chunkIdx) - first.get(b.chunkIdx) || a.lineIdx - b.lineIdx);
-      return { bullets: keep.map(({ rank, j, ...b }) => b) };
+      return { bullets: keep.map(({ rank, j, old, ...b }) => b) };
     },
   };
 }

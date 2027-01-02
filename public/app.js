@@ -32,13 +32,17 @@ function route() {
     clicked = false;
     if (raw === "guide") $("#use").scrollIntoView(); else scrollTo({ top: 0, behavior: "instant" });
     if (moved) $(`#view-${name} h1`).focus({ preventScroll: true }); // screen readers start at the new heading
-  } else if (moved) requestAnimationFrame(() => scrollTo({ top: scrolls.get(address) || 0, behavior: "instant" })); // Back and Forward
+  } else if (moved) requestAnimationFrame(() => { // Back and Forward
+    scrollTo({ top: scrolls.get(address) || 0, behavior: "instant" });
+    if (!document.activeElement?.getClientRects().length || document.activeElement === document.body) $(`#view-${name} h1`).focus({ preventScroll: true }); // what had focus went with the old screen
+  });
   else if (raw === "guide") $("#use").scrollIntoView();
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[href^='#']");
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   if (a.hash === "#main") { e.preventDefault(); $("#main").focus(); return; }
+  if (a.hash === "#q") { e.preventDefault(); if (here !== "ask") location.hash = "ask"; setTimeout(() => $("#q").focus()); return; }
   if (a.hash === "#top") { e.preventDefault(); scrollTo(0, 0); $(`#view-${here} h1`).focus({ preventScroll: true }); return; }
   clicked = true;
   if (a.hash === location.hash) route();

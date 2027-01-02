@@ -164,7 +164,7 @@ test("saved chats, theme and custom charts from 1.2.3 survive the update", async
 
 test("not covered: an honest result with the closest sources, and no citation", async ({ page }) => {
   await page.goto("/");
-  const answer = await ask(page, "Who won the cricket world cup?");
+  const answer = await ask(page, "What is the RBI rule on loans against cryptocurrency?");
   await expect(answer).toContainText("The sources don't cover this.");
   await expect(answer.locator(".cite")).toHaveCount(0);
   await expect(answer.getByRole("alert")).toHaveCount(0);
@@ -172,6 +172,8 @@ test("not covered: an honest result with the closest sources, and no citation", 
   await expect(answer.locator(".near a").first()).toHaveAttribute("href", /rbi\.org\.in/);
   await expect(page.locator("#q")).toBeVisible();
   await expectAccessible(page, "not covered");
+  // Nothing in the library is close to cricket, so nothing is offered as close (2.2.0).
+  await expect((await ask(page, "Who won the cricket world cup?")).getByRole("heading", { name: "Closest sources" })).toHaveCount(0);
 });
 
 test("advice requests are declined with a pointer to the rules", async ({ page }) => {
@@ -283,7 +285,8 @@ test("dashboard: figures, coloured charts, own chart and figure persist", async 
   await expect(page.locator(".card .ring").first()).toBeVisible();
   const product = page.locator('[data-chart="kb_docs_by_product"]');
   await expect(product).toBeVisible();
-  expect(await product.locator(".bar1 i").evaluateAll((bs) => new Set(bs.map((b) => getComputedStyle(b).backgroundColor)).size), "each category has its own colour").toBe(await product.locator(".bar1 i").count());
+  const bars = product.locator("li:not(.more) .bar1 i"); // the rest are for printing
+  expect(await bars.evaluateAll((bs) => new Set(bs.map((b) => getComputedStyle(b).backgroundColor)).size), "each category has its own colour").toBe(await bars.count());
   const before = await page.locator(".card").count();
   await page.getByText("Add your own charts and figures").click();
   await page.getByRole("combobox", { name: "Chart", exact: true }).selectOption("kb_docs_by_type");

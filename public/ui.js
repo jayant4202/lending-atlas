@@ -45,8 +45,9 @@ export const STATUS = { "in-force": "In force", withdrawn: "Withdrawn", supersed
 export const label = (map, v) => (Object.hasOwn(map, v ?? "") ? map[v] : v || "");
 /** A link to the publisher's own page, always in a new tab. */
 export function out(url, text, cls) {
-  let host = "the publisher's site";
-  try { host = new URL(url).host.replace(/^www\./, ""); } catch { /* keep */ }
+  let host = "the publisher's site", web = false;
+  try { const u = new URL(url); host = u.host.replace(/^www\./, ""); web = /^https?:$/.test(u.protocol); } catch { /* keep */ }
+  if (!web) return el("span", { class: cls === "btn" ? "muted small" : cls, text: text || "No link to this source" }); // only web addresses become links
   return el("a", { href: url, class: cls, target: "_blank", rel: "noopener noreferrer" }, `${text || `Open on ${host}`}\u00a0↗`, el("span", { class: "sr", text: " (opens in a new tab)" }));
 }
 

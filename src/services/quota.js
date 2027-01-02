@@ -73,11 +73,20 @@ export function makeQuotaService(repo, cfg, clock = () => Date.now()) {
       }
       const next = { ...p, questions_used: p.questions_used + 1 };
       try {
-        // Write the shared pass to every subject, then take the question atomically on the first one.
-        for (const subject of subjects) await repo.upsertPass({ ...next, subject, questions_used: p.questions_used });
-        const used = await repo.consumeQuestion(subjects[0], cfg.questionsPerSession, at);
-        if (used == null) throw new QuotaError("weekly_limit", "You've used all the questions in this session.", fmt(p.window_ends_at));
-        for (const subject of subjects.slice(1)) await repo.upsertPass({ ...next, subject, questions_used: used });
+        // Write the shared pass to every subject, then take the question atomically on each of them. Requests sent
+        // together, with the same cookie or with none, can't both take the last one.
+        for (const subject of subjects) await repo.upsertPass({ ...next, subject, questions_used: p.questions_used }, at);
+        const taken = [];
+        let used = 0;
+        for (const subject of subjects) {
+          const n = await repo.consumeQuestion(subject, cfg.questionsPerSession, at);
+          if (n == null) {
+            for (const s of taken) await repo.refundQuestion(s);
+            throw new QuotaError("weekly_limit", "You've used all the questions in this session.", fmt(p.window_ends_at));
+          }
+          taken.push(subject);
+          used = Math.max(used, n);
+        }
         return view({ ...next, questions_used: used }, at);
       } catch (e) {
         if (e instanceof QuotaError) throw e;
@@ -89,6 +98,23 @@ export function makeQuotaService(repo, cfg, clock = () => Date.now()) {
     async refund({ subjects }) {
       if (!cfg.quotaEnabled) return;
       for (const s of subjects) await repo.refundQuestion(s).catch(() => {});
+    },
+
+    /**
+     * Gives back a question the sources didn't cover, a few times per window. Counted for the cookie and the network,
+     * so clearing one doesn't start again. Returns the visitor's pass, or null when the question stays counted.
+     */
+    async forgive({ subjects }) {
+      if (!cfg.quotaEnabled || !cfg.freeRefusalsPerWindow) return null;
+      try {
+        const counts = [];
+        for (const s of subjects) counts.push(await repo.increment(`free:${s}`, cfg.quotaWindowDays * 86400));
+        if (Math.max(...counts) > cfg.freeRefusalsPerWindow) return null;
+        for (const s of subjects) await repo.refundQuestion(s);
+        return await this.status({ subjects });
+      } catch {
+        return null;
+      }
     },
 
     /** Site-wide daily ceiling on questions (fails closed). */

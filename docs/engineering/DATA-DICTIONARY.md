@@ -43,7 +43,7 @@ Lending Atlas stores operational data only: usage, logs and feedback. The knowle
 |---|---|---|---|
 | id | INTEGER PK | no | |
 | created_at | INTEGER | no | |
-| trace_id | TEXT UNIQUE | no | Joins to `request_log` and `feedback` |
+| trace_id | TEXT UNIQUE | no | The answer's reference. Joins to `feedback`, and to `request_log` unless the caller sent its own `traceparent` (since 2.2.0 the `answer` log event has both) |
 | visitor_hash | TEXT | yes | Daily pseudonym |
 | query_masked | TEXT | no | Question with PII replaced by placeholders (`[pan]`, `[email]`, …) |
 | query_enc | TEXT | yes | **Encrypted** original: `pii.v1.<kid>.<iv>.<ciphertext>` (AES-256-GCM, AAD `lending-atlas:query`). Null if no keyring or `QUERY_STORE_ENCRYPTED=false` |

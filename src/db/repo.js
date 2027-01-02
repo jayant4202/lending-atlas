@@ -40,13 +40,15 @@ export function makeRepo(db) {
       const marks = subjects.map((_, i) => `?${i + 1}`).join(",");
       return all(`SELECT * FROM usage_pass WHERE subject IN (${marks})`, ...subjects);
     },
-    async upsertPass(p) {
+    /** Writes the shared pass. A late write never lowers a count: an open pass keeps the higher one, and a newer session stays. */
+    async upsertPass(p, at = now()) {
       await run(
         `INSERT INTO usage_pass (subject, started_at, session_ends_at, window_ends_at, sessions_used, questions_used, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-         ON CONFLICT(subject) DO UPDATE SET started_at = ?2, session_ends_at = ?3, window_ends_at = ?4,
-           sessions_used = ?5, questions_used = ?6, updated_at = ?7`,
-        p.subject, p.started_at, p.session_ends_at, p.window_ends_at, p.sessions_used, p.questions_used, now());
+         ON CONFLICT(subject) DO UPDATE SET started_at = ?2, session_ends_at = ?3, window_ends_at = ?4, sessions_used = ?5,
+           questions_used = CASE WHEN usage_pass.window_ends_at > ?8 AND usage_pass.sessions_used = ?5 THEN MAX(usage_pass.questions_used, ?6) ELSE ?6 END, updated_at = ?7
+         WHERE usage_pass.window_ends_at <= ?8 OR usage_pass.sessions_used <= ?5`,
+        p.subject, p.started_at, p.session_ends_at, p.window_ends_at, p.sessions_used, p.questions_used, now(), at);
     },
     /** Atomic: adds one question only while the session is open and under the limit. */
     async consumeQuestion(subject, limit, at = now()) {
